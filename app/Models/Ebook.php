@@ -114,7 +114,8 @@ class Ebook extends Model
             return $this->pdf_path;
         }
 
-        return asset('storage/'.ltrim($this->pdf_path, '/'));
+        // Return root-relative URL to guarantee same-origin loading and avoid CORS issues
+        return '/storage/'.ltrim($this->pdf_path, '/');
     }
 
     /**
@@ -127,9 +128,9 @@ class Ebook extends Model
                 return $this->cover_image;
             }
 
-            return asset('storage/'.ltrim($this->cover_image, '/'));
+            return '/storage/'.ltrim($this->cover_image, '/');
         }
 
-        return asset('images/default-cover.svg');
+        return '/images/default-cover.svg';
     }
 }

@@ -212,7 +212,9 @@ export class PdfFlipbookReader {
 
         } catch (err) {
             console.error('Failed to load publication PDF:', err);
-            this.showError('Unable to load the publication PDF document. Please verify the file or try again.');
+            const detail = err?.message || '';
+            const errorMsg = detail ? `Unable to load the publication PDF document (${detail}). Please verify that storage:link was executed and the PDF exists.` : 'Unable to load the publication PDF document. Please verify the file or try again.';
+            this.showError(errorMsg);
         }
     }
 
