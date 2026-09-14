@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Ebook;
 use App\Services\AiLearningService;
+use App\Services\PdfCoverService;
 use App\Services\PdfExtractorService;
 use Exception;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -22,7 +23,7 @@ class ProcessEbookJob implements ShouldQueue
     /**
      * Execute the job.
      */
-    public function handle(PdfExtractorService $pdfExtractor, AiLearningService $aiService): void
+    public function handle(PdfExtractorService $pdfExtractor, AiLearningService $aiService, PdfCoverService $coverService): void
     {
         try {
             $this->ebook->update(['status' => 'processing']);
@@ -30,6 +31,14 @@ class ProcessEbookJob implements ShouldQueue
             $fullPdfPath = storage_path('app/public/'.ltrim($this->ebook->pdf_path, '/'));
 
             if (file_exists($fullPdfPath)) {
+                // 1. Automatically generate cover from page 1 if not already set
+                if (empty($this->ebook->cover_image) || ! file_exists(storage_path('app/public/'.ltrim($this->ebook->cover_image, '/')))) {
+                    $coverPath = $coverService->generateCoverFromPdf($fullPdfPath, $this->ebook->slug);
+                    if ($coverPath) {
+                        $this->ebook->update(['cover_image' => $coverPath]);
+                    }
+                }
+
                 $extracted = $pdfExtractor->extract($fullPdfPath);
 
                 $this->ebook->update([

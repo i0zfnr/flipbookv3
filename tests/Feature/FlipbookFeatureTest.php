@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Ebook;
 use App\Models\User;
+use App\Services\PdfCoverService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -91,5 +92,27 @@ class FlipbookFeatureTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Creator Studio');
+    }
+
+    /**
+     * Test PdfCoverService successfully generates image cover from PDF.
+     */
+    public function test_cover_generator_service_creates_valid_cover_image(): void
+    {
+        $coverService = app(PdfCoverService::class);
+        $ebook = Ebook::firstOrFail();
+        $fullPdfPath = storage_path('app/public/'.ltrim($ebook->pdf_path, '/'));
+
+        if (file_exists($fullPdfPath)) {
+            $coverPath = $coverService->generateCoverFromPdf($fullPdfPath, 'test-unit-cover');
+            $this->assertNotNull($coverPath);
+            $this->assertStringStartsWith('covers/test-unit-cover', $coverPath);
+            $this->assertFileExists(storage_path('app/public/'.$coverPath));
+
+            // Clean up test file
+            @unlink(storage_path('app/public/'.$coverPath));
+        } else {
+            $this->markTestSkipped('PDF fixture file not present.');
+        }
     }
 }

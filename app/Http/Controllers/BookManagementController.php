@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessEbookJob;
 use App\Models\Ebook;
 use App\Services\AiLearningService;
+use App\Services\PdfCoverService;
 use App\Services\PdfExtractorService;
 use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class BookManagementController extends Controller
@@ -26,7 +28,7 @@ class BookManagementController extends Controller
     /**
      * Handle the upload of a new eBook PDF.
      */
-    public function store(Request $request, PdfExtractorService $pdfExtractor, AiLearningService $aiService): RedirectResponse
+    public function store(Request $request, PdfExtractorService $pdfExtractor, AiLearningService $aiService, PdfCoverService $coverService): RedirectResponse
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -35,6 +37,7 @@ class BookManagementController extends Controller
             'description' => ['nullable', 'string'],
             'pdf_file' => ['required', 'file', 'mimes:pdf', 'max:51200'], // 50MB max
             'cover_file' => ['nullable', 'image', 'max:5120'], // 5MB max
+            'auto_cover_base64' => ['nullable', 'string'],
         ]);
 
         $user = Auth::user();
@@ -42,10 +45,12 @@ class BookManagementController extends Controller
         // Store PDF in storage/app/public/ebooks
         $pdfPath = $request->file('pdf_file')->store('ebooks', 'public');
 
-        // Optional cover image
+        // Optional custom cover image or client rendered cover
         $coverPath = null;
         if ($request->hasFile('cover_file')) {
             $coverPath = $request->file('cover_file')->store('covers', 'public');
+        } elseif (! empty($request->input('auto_cover_base64'))) {
+            $coverPath = $coverService->saveBase64Cover($request->input('auto_cover_base64'), Str::slug($validated['title']));
         }
 
         $ebook = Ebook::create([

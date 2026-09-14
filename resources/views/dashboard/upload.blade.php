@@ -70,8 +70,25 @@
                 <textarea name="description" id="description" rows="3" placeholder="Brief outline of syllabus or content..." class="w-full px-3 py-2 rounded-lg bg-white border border-gray-300 text-gray-900 text-xs focus:outline-none focus:border-blue-600">{{ old('description') }}</textarea>
             </div>
 
+            <!-- Auto Cover Extraction Preview -->
+            <div id="auto-cover-box" class="hidden p-4 rounded-xl bg-blue-50/60 border border-blue-200/80 flex items-center gap-4 transition-all">
+                <div class="w-16 h-22 rounded-lg border border-blue-200 overflow-hidden bg-white shadow-xs shrink-0 flex items-center justify-center">
+                    <canvas id="cover-preview-canvas" class="w-full h-full object-cover"></canvas>
+                </div>
+                <div class="space-y-1 min-w-0">
+                    <div class="flex items-center gap-1.5 text-xs font-semibold text-blue-900">
+                        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span>Cover automatically extracted from Page 1</span>
+                    </div>
+                    <p class="text-[11px] text-gray-500 leading-normal">The system automatically read your eBook's first page and generated this publication cover thumbnail. You may also upload a custom cover file below if desired.</p>
+                </div>
+                <input type="hidden" name="auto_cover_base64" id="auto_cover_base64">
+            </div>
+
             <div class="space-y-1">
-                <label for="cover_file" class="block text-xs font-semibold text-gray-700">Cover Thumbnail (Optional)</label>
+                <label for="cover_file" class="block text-xs font-semibold text-gray-700">Custom Cover Override (Optional)</label>
                 <input type="file" name="cover_file" id="cover_file" accept="image/*" class="w-full text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200">
             </div>
         </div>
@@ -125,7 +142,7 @@
                 }
             });
 
-            function handleFileSelection(file) {
+            async function handleFileSelection(file) {
                 if (!file) return;
                 fileInfo.classList.remove('hidden');
                 fileName.textContent = file.name;
@@ -136,6 +153,36 @@
                 if (titleInput && !titleInput.value) {
                     const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
                     titleInput.value = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+                }
+
+                // Automatic Cover Extraction Preview via PDF.js
+                try {
+                    const autoCoverBox = document.getElementById('auto-cover-box');
+                    const canvas = document.getElementById('cover-preview-canvas');
+                    const hiddenInput = document.getElementById('auto_cover_base64');
+
+                    if (window.pdfjsLib && canvas && autoCoverBox) {
+                        const buffer = await file.arrayBuffer();
+                        const pdfDoc = await window.pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+                        const page = await pdfDoc.getPage(1);
+                        const viewport = page.getViewport({ scale: 0.6 });
+
+                        canvas.width = viewport.width;
+                        canvas.height = viewport.height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                        await page.render({
+                            canvasContext: ctx,
+                            viewport: viewport,
+                        }).promise;
+
+                        hiddenInput.value = canvas.toDataURL('image/jpeg', 0.9);
+                        autoCoverBox.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    console.log('Client auto-cover notice:', err);
                 }
             }
         }

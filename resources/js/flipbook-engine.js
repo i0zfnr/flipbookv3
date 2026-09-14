@@ -599,3 +599,4 @@ export class PdfFlipbookReader {
 
 window.PdfFlipbookReader = PdfFlipbookReader;
 window.SoundEngine = sound;
+window.pdfjsLib = pdfjsLib;
