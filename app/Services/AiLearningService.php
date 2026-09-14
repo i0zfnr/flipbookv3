@@ -494,9 +494,13 @@ class AiLearningService
     protected function callGeminiForQuiz(string $title, string $context, string $apiKey): ?array
     {
         try {
+            $baseUrl = rtrim((string) config('services.gemini.url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
+            $model = (string) config('services.gemini.model', 'gemini-1.5-flash');
+            $url = "{$baseUrl}/models/{$model}:generateContent?key={$apiKey}";
+
             $prompt = "You are an educational AI. Based on the following eBook excerpt titled '{$title}', generate 6 multiple-choice quiz questions formatted strictly as a JSON array of objects with keys: 'question' (string), 'options' (object with keys A, B, C, D), 'correct_answer' (one of 'A','B','C','D'), 'explanation' (string), 'page_reference' (integer or null).\n\nText excerpt:\n".Str::limit($context, 4000);
 
-            $response = Http::timeout(20)->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={$apiKey}", [
+            $response = Http::timeout(20)->post($url, [
                 'contents' => [
                     [
                         'parts' => [
@@ -532,13 +536,17 @@ class AiLearningService
     protected function callGeminiForGames(string $title, string $context, string $apiKey): ?array
     {
         try {
+            $baseUrl = rtrim((string) config('services.gemini.url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
+            $model = (string) config('services.gemini.model', 'gemini-1.5-flash');
+            $url = "{$baseUrl}/models/{$model}:generateContent?key={$apiKey}";
+
             $prompt = "You are an educational AI. Based on the eBook '{$title}', generate interactive game data strictly in JSON format with three keys:\n"
                 ."1. 'flashcards': array of 6 objects with 'term', 'definition', 'category'\n"
                 ."2. 'concept_match': array of 6 objects with 'term' and 'match' (definition)\n"
                 ."3. 'trivia_sprint': array of 4 objects with 'question', 'options' (array of 4 strings), 'answer' (string matching one option), 'points' (int)\n\n"
                 ."Excerpt:\n".Str::limit($context, 4000);
 
-            $response = Http::timeout(20)->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={$apiKey}", [
+            $response = Http::timeout(20)->post($url, [
                 'contents' => [
                     [
                         'parts' => [
