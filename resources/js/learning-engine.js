@@ -67,25 +67,35 @@ export class MindTestEngine {
         }
 
         try {
+            const headers = {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            };
+            if (this.csrfToken) {
+                headers['X-CSRF-TOKEN'] = this.csrfToken;
+            }
+
             const res = await fetch(this.submitUrl, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': this.csrfToken,
-                    'Accept': 'application/json'
-                },
+                headers: headers,
                 body: JSON.stringify({ answers: this.answers })
             });
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.message || `Server error (${res.status})`);
+            }
 
             const data = await res.json();
             this.showResults(data);
             if (data.passed) {
-                sound.playSuccess();
+                if (typeof sound?.playSuccess === 'function') sound.playSuccess();
             } else {
-                sound.playError();
+                if (typeof sound?.playError === 'function') sound.playError();
             }
         } catch (e) {
-            alert('Failed to submit quiz. Please try again.');
+            console.error('Quiz submission error:', e);
+            alert('Failed to submit quiz: ' + (e.message || 'Please try again.'));
         } finally {
             if (submitBtn) {
                 submitBtn.disabled = false;
