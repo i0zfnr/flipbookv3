@@ -1,7 +1,8 @@
 import { PageFlip } from 'page-flip';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.3.289/legacy/build/pdf.worker.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 /**
  * Web Audio API synthesized realistic paper turn sound.
@@ -130,9 +131,10 @@ export class PdfFlipbookReader {
         this.container = document.getElementById(containerId);
         this.pdfUrl = pdfUrl;
         this.options = options;
+        this.coverUrl = options.coverUrl || null;
         this.pdfDoc = null;
         this.pageFlip = null;
-        this.totalPages = 0;
+        this.totalPages = options.totalPages || 0;
         this.pageRatio = 1.414; // Default A4
         this.pageWidth = 480;
         this.pageHeight = 680;
@@ -164,14 +166,27 @@ export class PdfFlipbookReader {
     async init() {
         if (!this.container || !this.pdfUrl) return;
 
-        this.showLoading(true);
+        this.showLoading(true, 'Opening publication…');
 
         try {
+            // Configure fast progressive loading with HTTP range requests
             const loadingTask = pdfjsLib.getDocument({
                 url: this.pdfUrl,
                 cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist/cmaps/',
                 cMapPacked: true,
+                enableXfa: false,
+                rangeChunkSize: 131072, // 128KB chunks for rapid streaming
+                disableAutoFetch: false,
+                disableStream: false,
             });
+
+            // Live download progress feedback
+            loadingTask.onProgress = ({ loaded, total }) => {
+                if (total > 0) {
+                    const pct = Math.min(99, Math.round((loaded / total) * 100));
+                    this.showLoading(true, `Loading publication… ${pct}%`);
+                }
+            };
 
             this.pdfDoc = await loadingTask.promise;
             this.totalPages = this.pdfDoc.numPages;
@@ -185,21 +200,32 @@ export class PdfFlipbookReader {
             this.buildPageContainers();
             this.initPageFlip();
 
-            // Render first spread immediately
-            await this.renderSpread(this.initialPage);
+            // FAST FIRST PAINT: Render ONLY immediate visible spread first!
+            if (this.initialPage === 1) {
+                await this.renderPageToCanvas(1);
+            } else {
+                const left = this.initialPage % 2 === 0 ? this.initialPage : this.initialPage - 1;
+                const right = left + 1;
+                await Promise.all([
+                    this.renderPageToCanvas(left),
+                    right <= this.totalPages ? this.renderPageToCanvas(right) : Promise.resolve(),
+                ]);
+            }
+
+            // IMMEDIATELY dismiss loading state so the user sees the book!
             this.showLoading(false);
 
             // Navigate to initial page if requested
             if (this.initialPage > 1) {
                 setTimeout(() => {
-                    this.pageFlip.turnToPage(this.initialPage - 1);
-                }, 100);
+                    this.pageFlip?.turnToPage(this.initialPage - 1);
+                }, 50);
             } else {
                 this.updateCentering(0);
                 this.updatePageControls(1, 0);
             }
 
-            // Build page thumbnails drawer
+            // Build page thumbnails drawer in background
             this.initThumbnails();
 
             // Set up controls (floating arrows, scrubber, keyboard)
@@ -208,6 +234,9 @@ export class PdfFlipbookReader {
 
             // Setup Resize Handler
             window.addEventListener('resize', () => this.handleResize());
+
+            // Lazily preload adjacent pages in background idle time
+            this.preloadAdjacentPages(this.initialPage);
 
         } catch (err) {
             console.error('Failed to load publication PDF:', err);
@@ -219,17 +248,34 @@ export class PdfFlipbookReader {
 
     calculateDimensions() {
         const isMobile = window.innerWidth < 768;
-        // FlipHTML5 uses almost full viewport height minus top and bottom toolbars
-        const availableHeight = Math.max(460, Math.min(window.innerHeight - 120, 860));
+        const availableHeight = Math.max(380, window.innerHeight - (isMobile ? 105 : 120));
+        const availableWidth = window.innerWidth;
 
-        let height = availableHeight * this.zoomScale;
-        let width = height / this.pageRatio;
+        let width, height;
 
-        // Ensure 2-page spread fits comfortably within viewport width (accounting for floating side arrows)
-        const maxWidth = isMobile ? (window.innerWidth - 32) : (window.innerWidth - 128) / 2;
-        if (width > maxWidth) {
-            width = maxWidth;
-            height = width * this.pageRatio;
+        if (isMobile) {
+            // Mobile single-page view: maximize page width to fill screen comfortably
+            const targetWidth = Math.min(availableWidth - 16, 540);
+            const targetHeight = targetWidth * this.pageRatio;
+
+            if (targetHeight > availableHeight) {
+                height = availableHeight;
+                width = height / this.pageRatio;
+            } else {
+                width = targetWidth;
+                height = targetHeight;
+            }
+        } else {
+            // Desktop / Tablet 2-page spread
+            const maxHeight = Math.max(460, Math.min(availableHeight, 880));
+            height = maxHeight * this.zoomScale;
+            width = height / this.pageRatio;
+
+            const maxSinglePageWidth = (availableWidth - 96) / 2;
+            if (width > maxSinglePageWidth) {
+                width = maxSinglePageWidth;
+                height = width * this.pageRatio;
+            }
         }
 
         this.pageWidth = Math.round(width);
@@ -260,19 +306,26 @@ export class PdfFlipbookReader {
             pageDiv.style.width = `${this.pageWidth}px`;
             pageDiv.style.height = `${this.pageHeight}px`;
 
-            // High-resolution Canvas
+            // Canvas
             const canvas = document.createElement('canvas');
             canvas.className = 'pdf-canvas block w-full h-full';
             canvas.id = `pdf-page-${i}`;
             pageDiv.appendChild(canvas);
 
-            // Skeleton loader
+            // Skeleton loader / Cover instant preview
             const skeleton = document.createElement('div');
             skeleton.className = 'page-skeleton absolute inset-0 bg-[#2b2b2b] flex flex-col items-center justify-center text-xs text-neutral-400 font-medium gap-2';
-            skeleton.innerHTML = `
-                <div class="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                <span>Page ${i}</span>
-            `;
+
+            if (i === 1 && this.coverUrl) {
+                skeleton.innerHTML = `
+                    <img src="${this.coverUrl}" class="w-full h-full object-cover" alt="Cover Preview" />
+                `;
+            } else {
+                skeleton.innerHTML = `
+                    <div class="w-5 h-5 border-2 border-white/20 border-t-blue-500 rounded-full animate-spin"></div>
+                    <span class="text-[11px] text-neutral-400">Page ${i}</span>
+                `;
+            }
             pageDiv.appendChild(skeleton);
 
             this.container.appendChild(pageDiv);
@@ -284,18 +337,19 @@ export class PdfFlipbookReader {
             width: this.pageWidth,
             height: this.pageHeight,
             size: 'fixed',
-            minWidth: 260,
-            maxWidth: 950,
-            minHeight: 380,
-            maxHeight: 1250,
+            minWidth: 240,
+            maxWidth: 1200,
+            minHeight: 340,
+            maxHeight: 1400,
             maxShadowOpacity: 0.45,
             showCover: true,
             mobileScrollSupport: true,
-            flippingTime: 650,
+            flippingTime: 500,
             usePortrait: true,
             startPage: 0,
             drawShadow: true,
             clickEventForward: true,
+            swipeDistance: 25,
         });
 
         const pages = this.container.querySelectorAll('.flip-page');
@@ -309,7 +363,7 @@ export class PdfFlipbookReader {
             this.updateUrlHash(currentDisplayPage);
             this.updateCentering(currentZeroIdx);
             this.updatePageControls(currentDisplayPage, currentZeroIdx);
-            this.renderSpread(currentDisplayPage);
+            this.preloadAdjacentPages(currentDisplayPage);
             this.highlightActiveThumbnail(currentDisplayPage);
 
             if (this.options.onPageChange) {
@@ -362,22 +416,23 @@ export class PdfFlipbookReader {
                 return;
             }
 
-            const ctx = canvas.getContext('2d');
+            const ctx = canvas.getContext('2d', { alpha: false });
             const dpr = window.devicePixelRatio || 1;
 
-            // Target high-definition scale
+            // Target crisp HD scale capped at 1.5x DPR for speed and lower memory
             const unscaledViewport = page.getViewport({ scale: 1 });
-            const scale = (this.pageHeight / unscaledViewport.height) * Math.min(dpr, 2.0);
+            const scale = (this.pageHeight / unscaledViewport.height) * Math.min(dpr, 1.5);
             const viewport = page.getViewport({ scale });
 
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
+            canvas.width = Math.floor(viewport.width);
+            canvas.height = Math.floor(viewport.height);
             canvas.style.width = '100%';
             canvas.style.height = '100%';
 
             await page.render({
                 canvasContext: ctx,
                 viewport: viewport,
+                intent: 'display',
             }).promise;
 
             this.renderedPages.add(pageNumber);
@@ -394,20 +449,43 @@ export class PdfFlipbookReader {
         }
     }
 
-    async renderSpread(pageNumber) {
-        // Render current page, spread partner, and preload nearby pages
-        const pagesToRender = [
-            pageNumber - 2,
-            pageNumber - 1,
-            pageNumber,
-            pageNumber + 1,
-            pageNumber + 2,
-            pageNumber + 3,
-        ].filter(p => p >= 1 && p <= this.totalPages);
+    preloadAdjacentPages(currentPage) {
+        // Preload nearby pages in priority order (next spread, then previous spread)
+        const pagesToPreload = [
+            currentPage + 1,
+            currentPage + 2,
+            currentPage + 3,
+            currentPage + 4,
+            currentPage - 1,
+            currentPage - 2,
+        ].filter(p => p >= 1 && p <= this.totalPages && !this.renderedPages.has(p) && !this.renderingQueue.has(p));
 
-        for (const p of pagesToRender) {
-            this.renderPageToCanvas(p);
+        let index = 0;
+        const processNext = () => {
+            if (index >= pagesToPreload.length) return;
+            const p = pagesToPreload[index++];
+            if (!this.renderedPages.has(p) && !this.renderingQueue.has(p)) {
+                this.renderPageToCanvas(p).then(() => {
+                    if ('requestIdleCallback' in window) {
+                        window.requestIdleCallback(() => processNext(), { timeout: 300 });
+                    } else {
+                        setTimeout(processNext, 80);
+                    }
+                });
+            } else {
+                processNext();
+            }
+        };
+
+        if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(() => processNext(), { timeout: 300 });
+        } else {
+            setTimeout(processNext, 80);
         }
+    }
+
+    renderSpread(pageNumber) {
+        this.preloadAdjacentPages(pageNumber);
     }
 
     /**
@@ -578,13 +656,28 @@ export class PdfFlipbookReader {
     handleResize() {
         clearTimeout(this.resizeTimer);
         this.resizeTimer = setTimeout(() => {
+            const oldWidth = this.pageWidth;
+            const oldHeight = this.pageHeight;
             this.calculateDimensions();
-            if (this.pageFlip) {
-                this.pageFlip.update();
-                const currentIdx = this.pageFlip.getCurrentPageIndex();
-                this.updateCentering(currentIdx);
+
+            if (Math.abs(oldWidth - this.pageWidth) > 4 || Math.abs(oldHeight - this.pageHeight) > 4) {
+                const pages = this.container.querySelectorAll('.flip-page');
+                pages.forEach(p => {
+                    p.style.width = `${this.pageWidth}px`;
+                    p.style.height = `${this.pageHeight}px`;
+                });
+
+                this.renderedPages.clear();
+
+                if (this.pageFlip) {
+                    this.pageFlip.update();
+                    const currentIdx = this.pageFlip.getCurrentPageIndex();
+                    this.updateCentering(currentIdx);
+                    const currentPage = currentIdx + 1;
+                    this.renderSpread(currentPage);
+                }
             }
-        }, 150);
+        }, 120);
     }
 
     flipNext() {
@@ -633,10 +726,23 @@ export class PdfFlipbookReader {
         this.renderSpread(currentPage);
     }
 
-    showLoading(show) {
+    showLoading(show, message = 'Rendering publication…') {
         const loader = document.getElementById('reader-loading-state');
+        const textEl = document.getElementById('reader-loading-text');
+        if (textEl && message) {
+            textEl.textContent = message;
+        }
         if (loader) {
-            loader.style.display = show ? 'flex' : 'none';
+            if (show) {
+                loader.style.display = 'flex';
+                loader.style.opacity = '1';
+            } else {
+                loader.style.opacity = '0';
+                loader.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                }, 250);
+            }
         }
     }
 

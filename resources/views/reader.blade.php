@@ -17,16 +17,16 @@
 <body class="h-full w-full overflow-hidden select-none bg-[#383838] fliphtml5-stage text-neutral-200 flex flex-col justify-between relative">
 
     <!-- ==================== TOP MINIMAL PUBLICATION BAR ==================== -->
-    <header class="w-full h-11 bg-[#242424]/90 border-b border-neutral-800/80 px-4 flex items-center justify-between z-40 backdrop-blur-sm shrink-0">
+    <header class="w-full h-11 bg-[#242424]/95 border-b border-neutral-800/80 px-2.5 sm:px-4 flex items-center justify-between z-40 backdrop-blur-sm shrink-0">
         <!-- Left: Return to Library & Book Title -->
-        <div class="flex items-center gap-3 min-w-0">
-            <a href="{{ route('home') }}" class="p-1 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors" title="Exit to Publications Library">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-2">
+            <a href="{{ route('home') }}" class="p-1 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors shrink-0" title="Exit to Publications Library">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
             </a>
-            <div class="flex items-center gap-2 min-w-0">
-                <span class="text-xs font-semibold text-neutral-200 truncate max-w-xs sm:max-w-md md:max-w-xl">{{ $ebook->title }}</span>
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-semibold text-neutral-200 truncate">{{ $ebook->title }}</span>
                 @if($ebook->author)
                     <span class="text-[11px] text-neutral-500 truncate hidden md:inline">· By {{ $ebook->author }}</span>
                 @endif
@@ -34,13 +34,14 @@
         </div>
 
         <!-- Right: AI Study Hub Trigger -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 shrink-0">
             @if($ebook->quizzes->count() > 0 || $ebook->games->count() > 0 || $ebook->youtubeVideos->count() > 0)
-                <button id="btn-open-ai-drawer" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600/90 hover:bg-blue-600 text-white text-xs font-medium shadow-md transition-all border border-blue-400/30 cursor-pointer">
+                <button id="btn-open-ai-drawer" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-blue-600/95 hover:bg-blue-600 text-white text-xs font-medium shadow-md transition-all border border-blue-400/30 cursor-pointer">
                     <svg class="w-3.5 h-3.5 text-blue-200 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
                     </svg>
-                    <span>AI Study Companion</span>
+                    <span class="hidden sm:inline">AI Study Companion</span>
+                    <span class="sm:hidden text-[11px] font-semibold">AI Study</span>
                     @if($ebook->quizzes->first()?->questions->count())
                         <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-800 text-blue-100 font-bold">{{ $ebook->quizzes->first()->questions->count() }} Qs</span>
                     @endif
@@ -53,9 +54,9 @@
     <main id="reader-stage-container" class="flex-1 w-full relative flex items-center justify-center overflow-hidden">
         
         <!-- Loading State -->
-        <div id="reader-loading-state" class="absolute inset-0 z-30 bg-[#383838]/90 backdrop-blur-xs flex flex-col items-center justify-center gap-3">
+        <div id="reader-loading-state" class="absolute inset-0 z-30 bg-[#383838]/90 backdrop-blur-xs flex flex-col items-center justify-center gap-3 transition-opacity duration-300">
             <div class="w-9 h-9 border-3 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-            <span class="text-xs font-medium text-neutral-300 tracking-wide">Rendering publication…</span>
+            <span id="reader-loading-text" class="text-xs font-medium text-neutral-300 tracking-wide">Rendering publication…</span>
         </div>
 
         <!-- Error State -->
@@ -70,15 +71,15 @@
             <a href="{{ route('home') }}" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Return to Library</a>
         </div>
 
-        <!-- Floating Left Navigation Arrow -->
-        <button id="floating-btn-prev" class="fixed left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 p-2 text-white/30 hover:text-white/90 hover:scale-110 active:scale-95 transition-all duration-150 focus:outline-none cursor-pointer" title="Previous Page">
+        <!-- Floating Left Navigation Arrow (hidden on small mobile to avoid overlaying text) -->
+        <button id="floating-btn-prev" class="hidden sm:flex fixed left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 p-2 text-white/30 hover:text-white/90 hover:scale-110 active:scale-95 transition-all duration-150 focus:outline-none cursor-pointer" title="Previous Page">
             <svg class="w-8 h-12 sm:w-10 sm:h-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
         </button>
 
-        <!-- Floating Right Navigation Arrow -->
-        <button id="floating-btn-next" class="fixed right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 p-2 text-white/30 hover:text-white/90 hover:scale-110 active:scale-95 transition-all duration-150 focus:outline-none cursor-pointer" title="Next Page">
+        <!-- Floating Right Navigation Arrow (hidden on small mobile to avoid overlaying text) -->
+        <button id="floating-btn-next" class="hidden sm:flex fixed right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 p-2 text-white/30 hover:text-white/90 hover:scale-110 active:scale-95 transition-all duration-150 focus:outline-none cursor-pointer" title="Next Page">
             <svg class="w-8 h-12 sm:w-10 sm:h-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
@@ -95,18 +96,18 @@
     </main>
 
     <!-- ==================== FLIPHTML5 BOTTOM CONTROL DOCK ==================== -->
-    <footer class="w-full h-12 bg-[#202020]/95 border-t border-neutral-800/80 px-4 flex items-center justify-between text-neutral-300 z-40 backdrop-blur-md shrink-0 select-none">
+    <footer class="w-full h-12 bg-[#202020]/95 border-t border-neutral-800/80 px-2 sm:px-4 flex items-center justify-between text-neutral-300 z-40 backdrop-blur-md shrink-0 select-none gap-1 sm:gap-2">
         <!-- Left Utility Controls -->
-        <div class="flex items-center gap-1 sm:gap-2">
-            <!-- Zoom In -->
-            <button id="btn-zoom-in" class="p-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer" title="Zoom In">
+        <div class="flex items-center gap-0.5 sm:gap-2 shrink-0">
+            <!-- Zoom In (Desktop / Tablet) -->
+            <button id="btn-zoom-in" class="hidden sm:inline-flex p-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer" title="Zoom In">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                 </svg>
             </button>
 
-            <!-- Zoom Out -->
-            <button id="btn-zoom-out" class="p-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer" title="Zoom Out">
+            <!-- Zoom Out (Desktop / Tablet) -->
+            <button id="btn-zoom-out" class="hidden sm:inline-flex p-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer" title="Zoom Out">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
                 </svg>
@@ -115,7 +116,7 @@
             <!-- Thumbnails Grid Toggle -->
             <button id="btn-thumbnails-toggle" class="p-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer" title="Thumbnail Pages">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                 </svg>
             </button>
 
@@ -130,19 +131,19 @@
                 </svg>
             </button>
 
-            <!-- Authentic Spread Page Indicator (e.g. 1/14 or 2-3/14) -->
-            <div class="ml-1 sm:ml-2 pl-2 border-l border-neutral-700/60 flex items-center">
-                <span id="flip-page-label" class="text-xs font-semibold text-neutral-200 tracking-wide font-mono">1/{{ $ebook->total_pages }}</span>
+            <!-- Authentic Spread Page Indicator -->
+            <div class="pl-1 sm:pl-2 border-l border-neutral-700/60 flex items-center shrink-0">
+                <span id="flip-page-label" class="text-[11px] sm:text-xs font-semibold text-neutral-200 tracking-tight sm:tracking-wide font-mono whitespace-nowrap">1/{{ $ebook->total_pages }}</span>
             </div>
         </div>
 
         <!-- Center Page Scrubber Range Slider -->
-        <div class="flex-1 max-w-xs sm:max-w-md md:max-w-lg mx-3 sm:mx-6 flex items-center">
-            <input type="range" id="flip-scrubber" min="1" max="{{ $ebook->total_pages }}" value="1" class="flip-scrubber w-full" aria-label="Page Scrubber">
+        <div class="flex-1 min-w-0 max-w-xs sm:max-w-md md:max-w-lg mx-1 sm:mx-4 flex items-center">
+            <input type="range" id="flip-scrubber" min="1" max="{{ $ebook->total_pages }}" value="1" class="flip-scrubber w-full cursor-pointer" aria-label="Page Scrubber">
         </div>
 
         <!-- Right Utility Controls -->
-        <div class="flex items-center gap-1 sm:gap-2">
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
             <!-- Fullscreen Reading Toggle -->
             <button id="btn-fullscreen-toggle" class="p-1.5 rounded hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer" title="Toggle Fullscreen">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -384,7 +385,10 @@
 
             // 1. Initialize FlipHTML5 Reader Engine
             if (window.PdfFlipbookReader && document.getElementById('flipbook-container')) {
-                reader = new window.PdfFlipbookReader('flipbook-container', pdfUrl);
+                reader = new window.PdfFlipbookReader('flipbook-container', pdfUrl, {
+                    coverUrl: "{{ $ebook->cover_url }}",
+                    totalPages: {{ $ebook->total_pages ?? 0 }},
+                });
                 window.reader = reader;
 
                 // Zoom Controls
