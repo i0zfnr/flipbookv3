@@ -1,0 +1,601 @@
+import { PageFlip } from 'page-flip';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?url';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
+
+/**
+ * Web Audio API synthesized realistic paper turn sound.
+ * Subtle, calm, authentic paper friction without harsh clicks.
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                this.ctx = new AudioContext();
+            }
+        }
+    }
+
+    playPageTurn() {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            if (!this.ctx) return;
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+
+            const duration = 0.22;
+            const bufferSize = this.ctx.sampleRate * duration;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const output = buffer.getChannelData(0);
+
+            for (let i = 0; i < bufferSize; i++) {
+                output[i] = (Math.random() * 2 - 1) * 0.35;
+            }
+
+            const whiteNoise = this.ctx.createBufferSource();
+            whiteNoise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1300, this.ctx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(450, this.ctx.currentTime + duration);
+            filter.Q.value = 1.8;
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.01, this.ctx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.24, this.ctx.currentTime + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+            whiteNoise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            whiteNoise.start();
+        } catch (e) {
+            // Audio context policy
+        }
+    }
+}
+
+export const sound = new SoundEngine();
+
+/**
+ * FlipHTML5 Authentic Digital Publication Engine (PDF.js + StPageFlip)
+ * Provides centered single-page cover, realistic spine crease, floating chevrons,
+ * scrubber synchronization, and multi-page rendering.
+ */
+export class PdfFlipbookReader {
+    constructor(containerId, pdfUrl, options = {}) {
+        this.container = document.getElementById(containerId);
+        this.pdfUrl = pdfUrl;
+        this.options = options;
+        this.pdfDoc = null;
+        this.pageFlip = null;
+        this.totalPages = 0;
+        this.pageRatio = 1.414; // Default A4
+        this.pageWidth = 480;
+        this.pageHeight = 680;
+        this.renderedPages = new Set();
+        this.renderingQueue = new Set();
+        this.zoomScale = 1.0;
+        this.initialPage = this.getInitialPageFromUrl();
+        this.toastTimer = null;
+        this.init();
+    }
+
+    getInitialPageFromUrl() {
+        const hashMatch = window.location.hash.match(/#p=(\d+)/);
+        if (hashMatch) {
+            return Math.max(1, parseInt(hashMatch[1], 10));
+        }
+        const urlParams = new URLSearchParams(window.location.search);
+        const pageParam = urlParams.get('page');
+        if (pageParam) {
+            return Math.max(1, parseInt(pageParam, 10));
+        }
+        return 1;
+    }
+
+    updateUrlHash(pageNum) {
+        history.replaceState(null, '', `#p=${pageNum}`);
+    }
+
+    async init() {
+        if (!this.container || !this.pdfUrl) return;
+
+        this.showLoading(true);
+
+        try {
+            const loadingTask = pdfjsLib.getDocument({
+                url: this.pdfUrl,
+                cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist/cmaps/',
+                cMapPacked: true,
+            });
+
+            this.pdfDoc = await loadingTask.promise;
+            this.totalPages = this.pdfDoc.numPages;
+
+            // Sample first page for proportions
+            const firstPage = await this.pdfDoc.getPage(1);
+            const vp = firstPage.getViewport({ scale: 1 });
+            this.pageRatio = vp.height / vp.width;
+
+            this.calculateDimensions();
+            this.buildPageContainers();
+            this.initPageFlip();
+
+            // Render first spread immediately
+            await this.renderSpread(this.initialPage);
+            this.showLoading(false);
+
+            // Navigate to initial page if requested
+            if (this.initialPage > 1) {
+                setTimeout(() => {
+                    this.pageFlip.turnToPage(this.initialPage - 1);
+                }, 100);
+            } else {
+                this.updateCentering(0);
+                this.updatePageControls(1, 0);
+            }
+
+            // Build page thumbnails drawer
+            this.initThumbnails();
+
+            // Set up controls (floating arrows, scrubber, keyboard)
+            this.initControls();
+            this.initKeyboard();
+
+            // Setup Resize Handler
+            window.addEventListener('resize', () => this.handleResize());
+
+        } catch (err) {
+            console.error('Failed to load publication PDF:', err);
+            this.showError('Unable to load the publication PDF document. Please verify the file or try again.');
+        }
+    }
+
+    calculateDimensions() {
+        const isMobile = window.innerWidth < 768;
+        // FlipHTML5 uses almost full viewport height minus top and bottom toolbars
+        const availableHeight = Math.max(460, Math.min(window.innerHeight - 120, 860));
+
+        let height = availableHeight * this.zoomScale;
+        let width = height / this.pageRatio;
+
+        // Ensure 2-page spread fits comfortably within viewport width (accounting for floating side arrows)
+        const maxWidth = isMobile ? (window.innerWidth - 32) : (window.innerWidth - 128) / 2;
+        if (width > maxWidth) {
+            width = maxWidth;
+            height = width * this.pageRatio;
+        }
+
+        this.pageWidth = Math.round(width);
+        this.pageHeight = Math.round(height);
+    }
+
+    buildPageContainers() {
+        this.container.innerHTML = '';
+
+        for (let i = 1; i <= this.totalPages; i++) {
+            const pageDiv = document.createElement('div');
+            pageDiv.className = 'flip-page bg-white select-none overflow-hidden relative shadow-2xl';
+            pageDiv.dataset.pageNumber = i;
+
+            // Page 1 is hard cover, last page is hard back cover
+            if (i === 1 || i === this.totalPages) {
+                pageDiv.dataset.density = 'hard';
+            } else {
+                pageDiv.dataset.density = 'soft';
+                // Add spine fold crease shading
+                if (i % 2 === 0) {
+                    pageDiv.classList.add('spine-crease-left');
+                } else {
+                    pageDiv.classList.add('spine-crease-right');
+                }
+            }
+
+            pageDiv.style.width = `${this.pageWidth}px`;
+            pageDiv.style.height = `${this.pageHeight}px`;
+
+            // High-resolution Canvas
+            const canvas = document.createElement('canvas');
+            canvas.className = 'pdf-canvas block w-full h-full';
+            canvas.id = `pdf-page-${i}`;
+            pageDiv.appendChild(canvas);
+
+            // Skeleton loader
+            const skeleton = document.createElement('div');
+            skeleton.className = 'page-skeleton absolute inset-0 bg-[#2b2b2b] flex flex-col items-center justify-center text-xs text-neutral-400 font-medium gap-2';
+            skeleton.innerHTML = `
+                <div class="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                <span>Page ${i}</span>
+            `;
+            pageDiv.appendChild(skeleton);
+
+            this.container.appendChild(pageDiv);
+        }
+    }
+
+    initPageFlip() {
+        this.pageFlip = new PageFlip(this.container, {
+            width: this.pageWidth,
+            height: this.pageHeight,
+            size: 'fixed',
+            minWidth: 260,
+            maxWidth: 950,
+            minHeight: 380,
+            maxHeight: 1250,
+            maxShadowOpacity: 0.45,
+            showCover: true,
+            mobileScrollSupport: true,
+            flippingTime: 650,
+            usePortrait: true,
+            startPage: 0,
+            drawShadow: true,
+            clickEventForward: true,
+        });
+
+        const pages = this.container.querySelectorAll('.flip-page');
+        this.pageFlip.loadFromHTML(pages);
+
+        this.pageFlip.on('flip', (e) => {
+            sound.playPageTurn();
+            const currentZeroIdx = e.data;
+            const currentDisplayPage = currentZeroIdx + 1;
+
+            this.updateUrlHash(currentDisplayPage);
+            this.updateCentering(currentZeroIdx);
+            this.updatePageControls(currentDisplayPage, currentZeroIdx);
+            this.renderSpread(currentDisplayPage);
+            this.highlightActiveThumbnail(currentDisplayPage);
+
+            if (this.options.onPageChange) {
+                this.options.onPageChange(currentDisplayPage, this.totalPages);
+            }
+        });
+    }
+
+    /**
+     * FlipHTML5 Cover Centering Logic
+     * Dynamically shifts the StPageFlip container horizontally so Page 1 (Front Cover)
+     * and the Back Cover are perfectly centered on the screen instead of being offset.
+     */
+    updateCentering(zeroIdx) {
+        if (!this.container) return;
+
+        // In portrait mode (e.g. mobile), single page is already centered
+        const isPortrait = window.innerWidth < 768 || (this.pageFlip && typeof this.pageFlip.getOrientation === 'function' && this.pageFlip.getOrientation() === 'portrait');
+        if (isPortrait) {
+            this.container.style.transform = 'translateX(0px)';
+            return;
+        }
+
+        const isFrontCover = (zeroIdx === 0);
+        const isBackCover = (zeroIdx === this.totalPages - 1 && this.totalPages % 2 === 0);
+
+        if (isFrontCover) {
+            // Front cover is on the right side of spread: shift left by half page width to center it
+            this.container.style.transform = `translateX(-${this.pageWidth / 2}px)`;
+        } else if (isBackCover) {
+            // Back cover is on the left side of spread: shift right by half page width to center it
+            this.container.style.transform = `translateX(${this.pageWidth / 2}px)`;
+        } else {
+            // Open 2-page spread is naturally centered
+            this.container.style.transform = 'translateX(0px)';
+        }
+    }
+
+    async renderPageToCanvas(pageNumber) {
+        if (pageNumber < 1 || pageNumber > this.totalPages) return;
+        if (this.renderedPages.has(pageNumber) || this.renderingQueue.has(pageNumber)) return;
+
+        this.renderingQueue.add(pageNumber);
+
+        try {
+            const page = await this.pdfDoc.getPage(pageNumber);
+            const canvas = document.getElementById(`pdf-page-${pageNumber}`);
+            if (!canvas) {
+                this.renderingQueue.delete(pageNumber);
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+
+            // Target high-definition scale
+            const unscaledViewport = page.getViewport({ scale: 1 });
+            const scale = (this.pageHeight / unscaledViewport.height) * Math.min(dpr, 2.0);
+            const viewport = page.getViewport({ scale });
+
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+
+            await page.render({
+                canvasContext: ctx,
+                viewport: viewport,
+            }).promise;
+
+            this.renderedPages.add(pageNumber);
+            this.renderingQueue.delete(pageNumber);
+
+            // Hide skeleton loader once rendered
+            const skeleton = canvas.parentElement.querySelector('.page-skeleton');
+            if (skeleton) {
+                skeleton.style.display = 'none';
+            }
+        } catch (e) {
+            console.warn(`Render error on page ${pageNumber}:`, e);
+            this.renderingQueue.delete(pageNumber);
+        }
+    }
+
+    async renderSpread(pageNumber) {
+        // Render current page, spread partner, and preload nearby pages
+        const pagesToRender = [
+            pageNumber - 2,
+            pageNumber - 1,
+            pageNumber,
+            pageNumber + 1,
+            pageNumber + 2,
+            pageNumber + 3,
+        ].filter(p => p >= 1 && p <= this.totalPages);
+
+        for (const p of pagesToRender) {
+            this.renderPageToCanvas(p);
+        }
+    }
+
+    /**
+     * Compute FlipHTML5 page spread label (e.g. '1/14' or '2-3/14')
+     */
+    getPageSpreadLabel(pageNumber, zeroIdx) {
+        const isPortrait = window.innerWidth < 768 || (this.pageFlip && typeof this.pageFlip.getOrientation === 'function' && this.pageFlip.getOrientation() === 'portrait');
+        if (isPortrait || zeroIdx === 0) {
+            return `${pageNumber}/${this.totalPages}`;
+        }
+
+        // Two-page spread
+        const leftPage = zeroIdx % 2 === 1 ? zeroIdx + 1 : zeroIdx;
+        const rightPage = leftPage + 1;
+
+        if (rightPage <= this.totalPages) {
+            return `${leftPage}-${rightPage}/${this.totalPages}`;
+        } else {
+            return `${leftPage}/${this.totalPages}`;
+        }
+    }
+
+    updatePageControls(pageNumber, zeroIdx) {
+        if (zeroIdx === undefined) {
+            zeroIdx = pageNumber - 1;
+        }
+
+        // Update FlipHTML5 bottom bar indicator
+        const labelEl = document.getElementById('flip-page-label');
+        if (labelEl) {
+            labelEl.textContent = this.getPageSpreadLabel(pageNumber, zeroIdx);
+        }
+
+        // Update range scrubber
+        const scrubber = document.getElementById('flip-scrubber');
+        if (scrubber) {
+            scrubber.max = this.totalPages;
+            scrubber.value = pageNumber;
+        }
+    }
+
+    initControls() {
+        // Floating Left Arrow
+        const btnPrev = document.getElementById('floating-btn-prev');
+        if (btnPrev) {
+            btnPrev.addEventListener('click', () => {
+                const currentIdx = this.pageFlip ? this.pageFlip.getCurrentPageIndex() : 0;
+                if (currentIdx === 0) {
+                    this.showToast('This is the first page.');
+                } else {
+                    this.flipPrev();
+                }
+            });
+        }
+
+        // Floating Right Arrow
+        const btnNext = document.getElementById('floating-btn-next');
+        if (btnNext) {
+            btnNext.addEventListener('click', () => {
+                const currentIdx = this.pageFlip ? this.pageFlip.getCurrentPageIndex() : 0;
+                if (currentIdx >= this.totalPages - 1) {
+                    this.showToast('This is the last page.');
+                } else {
+                    this.flipNext();
+                }
+            });
+        }
+
+        // Bottom Scrubber Range Slider
+        const scrubber = document.getElementById('flip-scrubber');
+        if (scrubber) {
+            scrubber.addEventListener('input', (e) => {
+                const targetPage = parseInt(e.target.value, 10);
+                this.goToPage(targetPage);
+            });
+        }
+    }
+
+    showToast(message) {
+        let toast = document.getElementById('flip-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'flip-toast';
+            toast.className = 'flip-toast';
+            const stage = document.getElementById('reader-stage-container') || document.body;
+            stage.appendChild(toast);
+        }
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+            toast.classList.remove('show');
+        }, 2200);
+    }
+
+    initThumbnails() {
+        const drawer = document.getElementById('thumbnails-list');
+        if (!drawer) return;
+
+        drawer.innerHTML = '';
+
+        for (let i = 1; i <= this.totalPages; i++) {
+            const item = document.createElement('button');
+            item.className = 'thumb-item p-1.5 rounded-lg border border-neutral-700 bg-neutral-800/90 hover:border-blue-500 hover:bg-neutral-700/80 transition-all text-left group';
+            item.id = `thumb-btn-${i}`;
+            item.dataset.page = i;
+
+            item.innerHTML = `
+                <div class="aspect-[3/4] bg-neutral-900 rounded border border-neutral-700/60 flex items-center justify-center text-xs text-neutral-400 font-semibold mb-1 relative overflow-hidden group-hover:text-white">
+                    <span>${i}</span>
+                </div>
+                <div class="text-[10px] text-neutral-400 text-center font-medium group-hover:text-neutral-200">P. ${i}</div>
+            `;
+
+            item.addEventListener('click', () => {
+                this.goToPage(i);
+                document.getElementById('thumbnails-modal')?.classList.add('hidden');
+            });
+
+            drawer.appendChild(item);
+        }
+
+        this.highlightActiveThumbnail(this.initialPage);
+    }
+
+    highlightActiveThumbnail(pageNum) {
+        document.querySelectorAll('.thumb-item').forEach(el => {
+            el.classList.remove('ring-2', 'ring-blue-500', 'border-blue-500');
+        });
+        const active = document.getElementById(`thumb-btn-${pageNum}`);
+        if (active) {
+            active.classList.add('ring-2', 'ring-blue-500', 'border-blue-500');
+            active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    }
+
+    initKeyboard() {
+        window.addEventListener('keydown', (e) => {
+            // Ignore if typing in inputs
+            if (['input', 'textarea', 'select'].includes(document.activeElement?.tagName?.toLowerCase())) {
+                return;
+            }
+
+            if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+                const currentIdx = this.pageFlip ? this.pageFlip.getCurrentPageIndex() : 0;
+                if (currentIdx >= this.totalPages - 1) {
+                    this.showToast('This is the last page.');
+                } else {
+                    this.flipNext();
+                }
+            } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                const currentIdx = this.pageFlip ? this.pageFlip.getCurrentPageIndex() : 0;
+                if (currentIdx === 0) {
+                    this.showToast('This is the first page.');
+                } else {
+                    this.flipPrev();
+                }
+            } else if (e.key === 'Escape') {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen();
+                }
+                document.getElementById('thumbnails-modal')?.classList.add('hidden');
+                document.getElementById('ai-study-drawer')?.classList.add('translate-x-full');
+            }
+        });
+    }
+
+    handleResize() {
+        clearTimeout(this.resizeTimer);
+        this.resizeTimer = setTimeout(() => {
+            this.calculateDimensions();
+            if (this.pageFlip) {
+                this.pageFlip.update();
+                const currentIdx = this.pageFlip.getCurrentPageIndex();
+                this.updateCentering(currentIdx);
+            }
+        }, 150);
+    }
+
+    flipNext() {
+        this.pageFlip?.flipNext();
+    }
+
+    flipPrev() {
+        this.pageFlip?.flipPrev();
+    }
+
+    goToPage(pageNum) {
+        const target = Math.max(1, Math.min(this.totalPages, pageNum));
+        this.pageFlip?.turnToPage(target - 1);
+    }
+
+    zoomIn() {
+        if (this.zoomScale < 1.4) {
+            this.zoomScale += 0.15;
+            this.applyZoom();
+        }
+    }
+
+    zoomOut() {
+        if (this.zoomScale > 0.75) {
+            this.zoomScale -= 0.15;
+            this.applyZoom();
+        }
+    }
+
+    resetZoom() {
+        this.zoomScale = 1.0;
+        this.applyZoom();
+    }
+
+    applyZoom() {
+        this.calculateDimensions();
+        const pages = this.container.querySelectorAll('.flip-page');
+        pages.forEach(p => {
+            p.style.width = `${this.pageWidth}px`;
+            p.style.height = `${this.pageHeight}px`;
+        });
+        this.renderedPages.clear();
+        this.pageFlip?.update();
+        const currentPage = (this.pageFlip?.getCurrentPageIndex() || 0) + 1;
+        this.updateCentering(currentPage - 1);
+        this.renderSpread(currentPage);
+    }
+
+    showLoading(show) {
+        const loader = document.getElementById('reader-loading-state');
+        if (loader) {
+            loader.style.display = show ? 'flex' : 'none';
+        }
+    }
+
+    showError(message) {
+        this.showLoading(false);
+        const errorContainer = document.getElementById('reader-error-state');
+        if (errorContainer) {
+            errorContainer.classList.remove('hidden');
+            const msgEl = errorContainer.querySelector('.error-message');
+            if (msgEl) msgEl.textContent = message;
+        }
+    }
+}
+
+window.PdfFlipbookReader = PdfFlipbookReader;
+window.SoundEngine = sound;

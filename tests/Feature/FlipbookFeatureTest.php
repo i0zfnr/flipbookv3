@@ -1,0 +1,95 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Ebook;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class FlipbookFeatureTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    /**
+     * Test public welcome page loads without login and displays books.
+     */
+    public function test_public_welcome_page_displays_books_without_authentication(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertStatus(200);
+        $response->assertSee('FlipAI');
+        $response->assertSee('DBM30263 Introduction To Statistics');
+    }
+
+    /**
+     * Test public 3D reader page displays book and interactive features.
+     */
+    public function test_public_reader_page_loads_with_ai_features(): void
+    {
+        $ebook = Ebook::where('slug', 'dbm30263-introduction-to-statistics')->firstOrFail();
+
+        $response = $this->get("/books/{$ebook->slug}");
+
+        $response->assertStatus(200);
+        $response->assertSee('DBM30263 Introduction To Statistics');
+        $response->assertSee('Mind Test');
+        $response->assertSee('Activities');
+        $response->assertSee('Related Videos');
+    }
+
+    /**
+     * Test quiz submission endpoint scores answers accurately.
+     */
+    public function test_quiz_submission_returns_scored_json_results(): void
+    {
+        $ebook = Ebook::where('slug', 'dbm30263-introduction-to-statistics')->firstOrFail();
+        $quiz = $ebook->quizzes()->with('questions')->firstOrFail();
+        $firstQuestion = $quiz->questions->firstOrFail();
+
+        $response = $this->postJson("/books/{$ebook->slug}/quiz/submit", [
+            'answers' => [
+                $firstQuestion->id => $firstQuestion->correct_answer,
+            ],
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonStructure([
+            'score',
+            'total',
+            'percentage',
+            'passed',
+            'results',
+        ]);
+        $this->assertGreaterThanOrEqual(1, $response->json('score'));
+    }
+
+    /**
+     * Test creator dashboard requires authentication.
+     */
+    public function test_dashboard_requires_authentication(): void
+    {
+        $response = $this->get('/dashboard');
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * Test authenticated creator can access dashboard.
+     */
+    public function test_authenticated_creator_can_access_dashboard(): void
+    {
+        $user = User::firstOrFail();
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertStatus(200);
+        $response->assertSee('Creator Studio');
+    }
+}
