@@ -358,6 +358,8 @@ export class PdfFlipbookReader {
         pageDiv.dataset.density = 'soft';
         pageDiv.style.width = `${this.pageWidth}px`;
         pageDiv.style.height = `${this.pageHeight}px`;
+        // StPageFlip's .stf__item sets a white background; keep quiz pages dark
+        pageDiv.style.backgroundColor = '#0a0a0a';
 
         const wrap = document.createElement('div');
         wrap.className = 'absolute inset-0 flex flex-col justify-center gap-3 p-5 sm:p-7 overflow-y-auto';
