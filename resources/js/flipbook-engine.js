@@ -358,11 +358,11 @@ export class PdfFlipbookReader {
         pageDiv.dataset.density = 'soft';
         pageDiv.style.width = `${this.pageWidth}px`;
         pageDiv.style.height = `${this.pageHeight}px`;
-        // StPageFlip's .stf__item sets a white background; keep quiz pages dark
-        pageDiv.style.backgroundColor = '#0a0a0a';
 
         const wrap = document.createElement('div');
         wrap.className = 'absolute inset-0 flex flex-col justify-center gap-3 p-5 sm:p-7 overflow-y-auto';
+        // stf__item repaints the page element white and resets its inline style; paint the inner wrapper instead
+        wrap.style.backgroundColor = '#0a0a0a';
 
         const card = document.createElement('div');
         card.className = 'w-full max-w-md mx-auto text-left';
