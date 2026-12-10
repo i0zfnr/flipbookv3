@@ -498,9 +498,9 @@ class AiLearningService
             $model = (string) config('services.gemini.model', 'gemini-1.5-flash');
             $url = "{$baseUrl}/models/{$model}:generateContent?key={$apiKey}";
 
-            $prompt = "You are an educational AI. Based on the following eBook excerpt titled '{$title}', generate 6 multiple-choice quiz questions formatted strictly as a JSON array of objects with keys: 'question' (string), 'options' (object with keys A, B, C, D), 'correct_answer' (one of 'A','B','C','D'), 'explanation' (string), 'page_reference' (integer or null).\n\nText excerpt:\n".Str::limit($context, 4000);
+            $prompt = "You are an educational AI. The following eBook excerpt titled '{$title}' is divided into pages, each marked with 'Page N:'. Generate exactly 6 multiple-choice quiz questions, each testing a concept that is actually explained on a different page of the excerpt. Return strictly a JSON array of objects with keys: 'question' (string), 'options' (object with keys A, B, C, D), 'correct_answer' (one of 'A','B','C','D'), 'explanation' (string), 'page_reference' (integer). Set 'page_reference' to the N of the page marker where the tested concept appears; never invent a page number.\n\nText excerpt:\n".Str::limit($context, 24000);
 
-            $response = Http::timeout(20)->post($url, [
+            $response = Http::timeout(90)->post($url, [
                 'contents' => [
                     [
                         'parts' => [
@@ -546,7 +546,7 @@ class AiLearningService
                 ."3. 'trivia_sprint': array of 4 objects with 'question', 'options' (array of 4 strings), 'answer' (string matching one option), 'points' (int)\n\n"
                 ."Excerpt:\n".Str::limit($context, 4000);
 
-            $response = Http::timeout(20)->post($url, [
+            $response = Http::timeout(90)->post($url, [
                 'contents' => [
                     [
                         'parts' => [

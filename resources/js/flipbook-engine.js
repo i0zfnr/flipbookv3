@@ -188,7 +188,17 @@ export class PdfFlipbookReader {
             };
 
             this.pdfDoc = await loadingTask.promise;
-            this.totalPages = this.pdfDoc.numPages;
+            this.originalTotalPages = this.pdfDoc.numPages;
+
+            // Build reading order: each PDF page followed by its quiz pages (if any)
+            this.pagePlan = [];
+            for (let i = 1; i <= this.originalTotalPages; i++) {
+                this.pagePlan.push({ type: 'pdf', pdfPage: i });
+                (this.options.quizPages?.[i] || []).forEach((quiz) => {
+                    this.pagePlan.push({ type: 'quiz', quiz, ref: i });
+                });
+            }
+            this.totalPages = this.pagePlan.length;
 
             // Sample first page for proportions
             const firstPage = await this.pdfDoc.getPage(1);
@@ -284,18 +294,27 @@ export class PdfFlipbookReader {
     buildPageContainers() {
         this.container.innerHTML = '';
 
-        for (let i = 1; i <= this.totalPages; i++) {
+        this.pagePlan.forEach((entry, idx) => {
+            const displayPage = idx + 1;
+            if (entry.type === 'quiz') {
+                const quizPage = this.buildQuizPage(entry.quiz, entry.ref, displayPage);
+                this.container.appendChild(quizPage);
+                this.renderedPages.add(displayPage);
+                return;
+            }
+
             const pageDiv = document.createElement('div');
             pageDiv.className = 'flip-page bg-white select-none overflow-hidden relative shadow-2xl';
-            pageDiv.dataset.pageNumber = i;
+            pageDiv.dataset.pageNumber = displayPage;
+            pageDiv.dataset.pdfPage = entry.pdfPage;
 
             // Page 1 is hard cover, last page is hard back cover
-            if (i === 1 || i === this.totalPages) {
+            if (displayPage === 1 || displayPage === this.totalPages) {
                 pageDiv.dataset.density = 'hard';
             } else {
                 pageDiv.dataset.density = 'soft';
                 // Add spine fold crease shading
-                if (i % 2 === 0) {
+                if (displayPage % 2 === 0) {
                     pageDiv.classList.add('spine-crease-left');
                 } else {
                     pageDiv.classList.add('spine-crease-right');
@@ -308,27 +327,92 @@ export class PdfFlipbookReader {
             // Canvas
             const canvas = document.createElement('canvas');
             canvas.className = 'pdf-canvas block w-full h-full';
-            canvas.id = `pdf-page-${i}`;
+            canvas.id = `pdf-page-${displayPage}`;
             pageDiv.appendChild(canvas);
 
             // Skeleton loader / Cover instant preview
             const skeleton = document.createElement('div');
             skeleton.className = 'page-skeleton absolute inset-0 bg-[#2b2b2b] flex flex-col items-center justify-center text-xs text-neutral-400 font-medium gap-2';
 
-            if (i === 1 && this.coverUrl) {
+            if (entry.pdfPage === 1 && this.coverUrl) {
                 skeleton.innerHTML = `
                     <img src="${this.coverUrl}" class="w-full h-full object-cover" alt="Cover Preview" />
                 `;
             } else {
                 skeleton.innerHTML = `
                     <div class="w-5 h-5 border-2 border-white/20 border-t-blue-500 rounded-full animate-spin"></div>
-                    <span class="text-[11px] text-neutral-400">Page ${i}</span>
+                    <span class="text-[11px] text-neutral-400">Page ${displayPage}</span>
                 `;
             }
             pageDiv.appendChild(skeleton);
 
             this.container.appendChild(pageDiv);
-        }
+        });
+    }
+
+    buildQuizPage(quiz, refPage, displayPage) {
+        const pageDiv = document.createElement('div');
+        pageDiv.className = 'flip-page bg-neutral-950 select-none overflow-hidden relative shadow-2xl';
+        pageDiv.dataset.pageNumber = displayPage;
+        pageDiv.dataset.quiz = '1';
+        pageDiv.dataset.density = 'soft';
+        pageDiv.style.width = `${this.pageWidth}px`;
+        pageDiv.style.height = `${this.pageHeight}px`;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'absolute inset-0 flex flex-col justify-center gap-3 p-5 sm:p-7 overflow-y-auto';
+
+        const card = document.createElement('div');
+        card.className = 'w-full max-w-md mx-auto text-left';
+
+        const label = document.createElement('span');
+        label.className = 'block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-blue-400 mb-2';
+        label.textContent = `Quick Check · Page ${refPage}`;
+
+        const text = document.createElement('p');
+        text.className = 'text-sm sm:text-base font-semibold text-white leading-snug mb-3';
+        text.textContent = quiz.question;
+
+        const opts = document.createElement('div');
+        opts.className = 'space-y-2';
+        const baseOptionClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-[#475569] bg-[#1e293b]/70 text-xs sm:text-sm text-[#cbd5e1] transition-colors cursor-pointer';
+        const correctClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-[#059669] bg-[#059669]/20 text-xs sm:text-sm text-[#34d399] transition-colors cursor-pointer';
+        const wrongClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-[#dc2626] bg-[#dc2626]/20 text-xs sm:text-sm text-[#fecaca] transition-colors cursor-pointer';
+        Object.entries(quiz.options || {}).forEach(([key, value]) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = baseOptionClass;
+            btn.dataset.key = key;
+            btn.textContent = `${key}. ${value}`;
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                opts.querySelectorAll('.page-quiz-option').forEach(b => { b.className = baseOptionClass; });
+                const isCorrect = key === quiz.correct_answer;
+                btn.className = isCorrect ? correctClass : wrongClass;
+                if (!isCorrect && quiz.correct_answer) {
+                    const correctBtn = opts.querySelector(`[data-key="${CSS.escape(quiz.correct_answer)}"]`);
+                    if (correctBtn) correctBtn.className = correctClass;
+                }
+                if (quiz.explanation) {
+                    feedback.textContent = (isCorrect ? 'Correct. ' : 'Not quite. ') + quiz.explanation;
+                    feedback.className = `mt-3 text-xs sm:text-sm leading-relaxed ${isCorrect ? 'text-emerald-300' : 'text-amber-200'}`;
+                }
+            });
+            opts.appendChild(btn);
+        });
+
+        const feedback = document.createElement('p');
+        feedback.className = 'hidden mt-3 text-xs sm:text-sm text-neutral-300 leading-relaxed';
+
+        card.append(label, text, opts, feedback);
+        wrap.appendChild(card);
+        // Keep quiz interaction from triggering page flips (capture + bubble)
+        ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach(evt => {
+            wrap.addEventListener(evt, (e) => e.stopPropagation());
+        });
+        pageDiv.appendChild(wrap);
+
+        return pageDiv;
     }
 
     initPageFlip() {
@@ -403,12 +487,18 @@ export class PdfFlipbookReader {
 
     async renderPageToCanvas(pageNumber) {
         if (pageNumber < 1 || pageNumber > this.totalPages) return;
+
+        const entry = this.pagePlan?.[pageNumber - 1];
+        if (!entry || entry.type === 'quiz') {
+            this.renderedPages.add(pageNumber);
+            return;
+        }
         if (this.renderedPages.has(pageNumber) || this.renderingQueue.has(pageNumber)) return;
 
         this.renderingQueue.add(pageNumber);
 
         try {
-            const page = await this.pdfDoc.getPage(pageNumber);
+            const page = await this.pdfDoc.getPage(entry.pdfPage);
             const canvas = document.getElementById(`pdf-page-${pageNumber}`);
             if (!canvas) {
                 this.renderingQueue.delete(pageNumber);

@@ -378,16 +378,36 @@
     </div>
 
     <!-- ==================== RUNTIME LOGIC ==================== -->
+    @php
+        $pageQuizQuestions = $ebook->quizzes->first()?->questions
+            ->map(fn ($q) => [
+                'question' => $q->question,
+                'options' => $q->options,
+                'correct_answer' => $q->correct_answer,
+                'explanation' => $q->explanation,
+                'page_reference' => $q->page_reference,
+            ])
+            ->values()
+            ->all() ?? [];
+    @endphp
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const pdfUrl = "{{ $ebook->pdf_url }}";
             let reader = null;
+
+            // Group quiz questions into standalone pages keyed by referenced PDF page
+            const quizPages = {};
+            @json($pageQuizQuestions).forEach(q => {
+                if (!q.page_reference) return;
+                (quizPages[q.page_reference] ||= []).push(q);
+            });
 
             // 1. Initialize FlipHTML5 Reader Engine
             if (window.PdfFlipbookReader && document.getElementById('flipbook-container')) {
                 reader = new window.PdfFlipbookReader('flipbook-container', pdfUrl, {
                     coverUrl: "{{ $ebook->cover_url }}",
                     totalPages: {{ $ebook->total_pages ?? 0 }},
+                    quizPages,
                 });
                 window.reader = reader;
 
