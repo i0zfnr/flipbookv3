@@ -542,12 +542,14 @@ export class PdfFlipbookReader {
 
     preloadAdjacentPages(currentPage) {
         // Preload nearby pages in priority order (next spread, then previous spread)
+        // Landing page first: jumps can skip the left spread page, leaving its skeleton spinning
         const pagesToPreload = [
+            currentPage,
+            currentPage - 1,
             currentPage + 1,
             currentPage + 2,
             currentPage + 3,
             currentPage + 4,
-            currentPage - 1,
             currentPage - 2,
         ].filter(p => p >= 1 && p <= this.totalPages && !this.renderedPages.has(p) && !this.renderingQueue.has(p));
 
