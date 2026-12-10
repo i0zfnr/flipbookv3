@@ -332,7 +332,7 @@ export class PdfFlipbookReader {
 
             // Skeleton loader / Cover instant preview
             const skeleton = document.createElement('div');
-            skeleton.className = 'page-skeleton absolute inset-0 bg-[#2b2b2b] flex flex-col items-center justify-center text-xs text-neutral-400 font-medium gap-2';
+            skeleton.className = 'page-skeleton absolute inset-0 bg-stone-900 flex flex-col items-center justify-center text-xs text-stone-400 font-medium gap-2';
 
             if (entry.pdfPage === 1 && this.coverUrl) {
                 skeleton.innerHTML = `
@@ -340,8 +340,8 @@ export class PdfFlipbookReader {
                 `;
             } else {
                 skeleton.innerHTML = `
-                    <div class="w-5 h-5 border-2 border-white/20 border-t-blue-500 rounded-full animate-spin"></div>
-                    <span class="text-[11px] text-neutral-400">Page ${displayPage}</span>
+                    <div class="w-5 h-5 border-2 border-white/20 border-t-red-500 rounded-full animate-spin"></div>
+                    <span class="text-[11px] text-stone-400">Page ${displayPage}</span>
                 `;
             }
             pageDiv.appendChild(skeleton);
@@ -352,7 +352,7 @@ export class PdfFlipbookReader {
 
     buildQuizPage(quiz, refPage, displayPage) {
         const pageDiv = document.createElement('div');
-        pageDiv.className = 'flip-page bg-neutral-950 select-none overflow-hidden relative shadow-2xl';
+        pageDiv.className = 'flip-page bg-stone-950 select-none overflow-hidden relative shadow-2xl';
         pageDiv.dataset.pageNumber = displayPage;
         pageDiv.dataset.quiz = '1';
         pageDiv.dataset.density = 'soft';
@@ -362,13 +362,13 @@ export class PdfFlipbookReader {
         const wrap = document.createElement('div');
         wrap.className = 'absolute inset-0 flex flex-col justify-center gap-3 p-5 sm:p-7 overflow-y-auto';
         // stf__item repaints the page element white and resets its inline style; paint the inner wrapper instead
-        wrap.style.backgroundColor = '#0a0a0a';
+        wrap.style.backgroundColor = '#0c0a09';
 
         const card = document.createElement('div');
         card.className = 'w-full max-w-md mx-auto text-left';
 
         const label = document.createElement('span');
-        label.className = 'block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-blue-400 mb-2';
+        label.className = 'block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-red-400 mb-2';
         label.textContent = `Quick Check · Page ${refPage}`;
 
         const text = document.createElement('p');
@@ -377,7 +377,7 @@ export class PdfFlipbookReader {
 
         const opts = document.createElement('div');
         opts.className = 'space-y-2';
-        const baseOptionClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-[#475569] bg-[#1e293b]/70 text-xs sm:text-sm text-[#cbd5e1] transition-colors cursor-pointer';
+        const baseOptionClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-stone-700 bg-stone-800/70 text-xs sm:text-sm text-stone-300 transition-colors cursor-pointer';
         const correctClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-[#059669] bg-[#059669]/20 text-xs sm:text-sm text-[#34d399] transition-colors cursor-pointer';
         const wrongClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-[#dc2626] bg-[#dc2626]/20 text-xs sm:text-sm text-[#fecaca] transition-colors cursor-pointer';
         Object.entries(quiz.options || {}).forEach(([key, value]) => {
@@ -404,7 +404,7 @@ export class PdfFlipbookReader {
         });
 
         const feedback = document.createElement('p');
-        feedback.className = 'hidden mt-3 text-xs sm:text-sm text-neutral-300 leading-relaxed';
+        feedback.className = 'hidden mt-3 text-xs sm:text-sm text-stone-300 leading-relaxed';
 
         card.append(label, text, opts, feedback);
         wrap.appendChild(card);
@@ -682,15 +682,15 @@ export class PdfFlipbookReader {
 
         for (let i = 1; i <= this.totalPages; i++) {
             const item = document.createElement('button');
-            item.className = 'thumb-item p-1.5 rounded-lg border border-neutral-700 bg-neutral-800/90 hover:border-blue-500 hover:bg-neutral-700/80 transition-all text-left group';
+            item.className = 'thumb-item p-1.5 rounded-lg border border-stone-700 bg-stone-800/90 hover:border-red-500 hover:bg-stone-700/80 transition-all text-left group';
             item.id = `thumb-btn-${i}`;
             item.dataset.page = i;
 
             item.innerHTML = `
-                <div class="aspect-[3/4] bg-neutral-900 rounded border border-neutral-700/60 flex items-center justify-center text-xs text-neutral-400 font-semibold mb-1 relative overflow-hidden group-hover:text-white">
+                <div class="aspect-[3/4] bg-stone-900 rounded border border-stone-700/60 flex items-center justify-center text-xs text-stone-400 font-semibold mb-1 relative overflow-hidden group-hover:text-white">
                     <span>${i}</span>
                 </div>
-                <div class="text-[10px] text-neutral-400 text-center font-medium group-hover:text-neutral-200">P. ${i}</div>
+                <div class="text-[10px] text-stone-400 text-center font-medium group-hover:text-stone-200">P. ${i}</div>
             `;
 
             item.addEventListener('click', () => {
@@ -706,11 +706,11 @@ export class PdfFlipbookReader {
 
     highlightActiveThumbnail(pageNum) {
         document.querySelectorAll('.thumb-item').forEach(el => {
-            el.classList.remove('ring-2', 'ring-blue-500', 'border-blue-500');
+            el.classList.remove('ring-2', 'ring-red-500', 'border-red-500');
         });
         const active = document.getElementById(`thumb-btn-${pageNum}`);
         if (active) {
-            active.classList.add('ring-2', 'ring-blue-500', 'border-blue-500');
+            active.classList.add('ring-2', 'ring-red-500', 'border-red-500');
             active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
     }

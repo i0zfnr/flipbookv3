@@ -5,30 +5,277 @@
 @source '../views/**/*.blade.php';
 @source '../js/**/*.js';
 
-@theme {
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Editorial Ink identity
+ * Warm paper, near-black ink, one oxblood accent, serif display over sans body.
+ * Tokens flip on .dark so the same utilities serve both themes.
+ */
+:root {
+    color-scheme: light;
+    --surface: #FAF8F3;
+    --raised: #FFFDF9;
+    --sunken: #F3EEE3;
+    --ink: #1A1714;
+    --muted: #57514A;
+    --faint: #8F877B;
+    --line: #E2DCD0;
+    --line-strong: #CFC7B8;
+    --accent: #8C1C13;
+    --accent-hover: #6F160F;
+    --accent-soft: #F6E4DF;
+    --accent-ink: #FFF8F5;
+    --ok: #2F6B3C;
+    --warn: #9A5B12;
+    --danger: #A32020;
+    --ring: #8C1C13;
+}
+
+.dark {
+    color-scheme: dark;
+    --surface: #14110F;
+    --raised: #1D1916;
+    --sunken: #100E0C;
+    --ink: #F4EFE6;
+    --muted: #B3A99B;
+    --faint: #8A8073;
+    --line: #2C2723;
+    --line-strong: #433C35;
+    --accent: #E4836F;
+    --accent-hover: #F0A08D;
+    --accent-soft: #3A1A15;
+    --accent-ink: #1A0F0C;
+    --ok: #7FC08B;
+    --warn: #E0B25F;
+    --danger: #F08A8A;
+    --ring: #E4836F;
+}
+
+@theme inline {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --color-surface-bg: #F8F9FA;
-    --color-surface-card: #FFFFFF;
-    --color-surface-stage: #383838;
-    --color-text-primary: #171717;
-    --color-text-secondary: #5F6368;
-    --color-border-subtle: #E5E7EB;
-    --color-brand-primary: #1D4ED8;
-    --color-brand-hover: #1E40AF;
+    --font-display: 'Newsreader', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+
+    --color-surface: var(--surface);
+    --color-raised: var(--raised);
+    --color-sunken: var(--sunken);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-faint: var(--faint);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-accent: var(--accent);
+    --color-accent-hover: var(--accent-hover);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-ink: var(--accent-ink);
+    --color-ok: var(--ok);
+    --color-warn: var(--warn);
+    --color-danger: var(--danger);
+    --color-ring: var(--ring);
 }
 
-/* Base Body Styles */
-body {
-    background-color: var(--color-surface-bg);
-    color: var(--color-text-primary);
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
+@layer base {
+    body {
+        background-color: var(--surface);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    ::selection {
+        background-color: var(--accent-soft);
+        color: var(--ink);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
 }
 
-/* FlipHTML5 Dedicated Reading Stage */
+@layer components {
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        border-radius: 2px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-primary {
+        background-color: var(--accent);
+        color: var(--accent-ink);
+    }
+
+    .btn-primary:hover {
+        background-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+        border: 1px solid var(--line-strong);
+        background-color: var(--raised);
+        color: var(--ink);
+    }
+
+    .btn-secondary:hover {
+        border-color: var(--ink);
+        background-color: var(--raised);
+    }
+
+    .btn-ghost {
+        color: var(--muted);
+    }
+
+    .btn-ghost:hover {
+        color: var(--accent);
+        background-color: var(--sunken);
+    }
+
+    .btn-sm {
+        padding: 0.375rem 0.75rem;
+        font-size: 0.75rem;
+    }
+
+    .btn-md {
+        padding: 0.5rem 1rem;
+    }
+
+    .btn-lg {
+        padding: 0.625rem 1.25rem;
+    }
+
+    .field {
+        display: block;
+        margin-bottom: 0.375rem;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+
+    .input {
+        width: 100%;
+        border-radius: 2px;
+        border: 1px solid var(--line-strong);
+        background-color: var(--raised);
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+        color: var(--ink);
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input::placeholder {
+        color: var(--faint);
+    }
+
+    .input:focus {
+        border-color: var(--accent);
+        outline: none;
+        box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 22%, transparent);
+    }
+
+    .card {
+        border-radius: 2px;
+        border: 1px solid var(--line);
+        background-color: var(--raised);
+    }
+
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        border-radius: 2px;
+        border: 1px solid transparent;
+        padding: 0.125rem 0.5rem;
+        font-size: 0.625rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        line-height: 1.5;
+    }
+
+    .badge-ok {
+        border-color: color-mix(in oklab, var(--ok) 35%, transparent);
+        background-color: color-mix(in oklab, var(--ok) 10%, transparent);
+        color: var(--ok);
+    }
+
+    .badge-warn {
+        border-color: color-mix(in oklab, var(--warn) 35%, transparent);
+        background-color: color-mix(in oklab, var(--warn) 10%, transparent);
+        color: var(--warn);
+    }
+
+    .badge-danger {
+        border-color: color-mix(in oklab, var(--danger) 35%, transparent);
+        background-color: color-mix(in oklab, var(--danger) 10%, transparent);
+        color: var(--danger);
+    }
+
+    .badge-muted {
+        border-color: var(--line);
+        background-color: var(--sunken);
+        color: var(--muted);
+    }
+
+    .badge-accent {
+        border-color: color-mix(in oklab, var(--accent) 30%, transparent);
+        background-color: var(--accent-soft);
+        color: var(--accent);
+    }
+
+    .nav-link {
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--muted);
+        transition: color 0.15s ease;
+    }
+
+    .nav-link:hover {
+        color: var(--accent);
+    }
+
+    .eyebrow {
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--accent);
+    }
+
+    .link {
+        font-weight: 600;
+        color: var(--accent);
+        text-underline-offset: 4px;
+    }
+
+    .link:hover {
+        text-decoration: underline;
+    }
+
+    .rule {
+        height: 1px;
+        background-color: var(--line);
+    }
+}
+
+/* Dedicated reading stage (always dark, warm ink) */
 .fliphtml5-stage {
-    background-color: #383838;
-    background-image: radial-gradient(circle at 50% 45%, #424242 0%, #2b2b2b 100%);
+    background-color: #1a1714;
+    background-image: radial-gradient(circle at 50% 45%, #26211d 0%, #14110f 100%);
 }
 
 /* StPageFlip Professional Realistic Book Styles */
@@ -120,27 +367,4 @@ input[type=range].flip-scrubber::-moz-range-thumb {
     background: #FFFFFF;
     box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
     cursor: pointer;
-}
-
-/* FlipHTML5 Toast Notification */
-.flip-toast {
-    position: absolute;
-    top: 24px;
-    left: 50%;
-    transform: translateX(-50%) translateY(-10px);
-    background: rgba(30, 30, 30, 0.9);
-    color: #e2e8f0;
-    font-size: 13px;
-    padding: 8px 18px;
-    border-radius: 6px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease, transform 0.25s ease;
-    z-index: 60;
-}
-
-.flip-toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
 }

@@ -23,13 +23,13 @@ export class MindTestEngine {
 
                 // Deselect other options in this question
                 this.container.querySelectorAll(`[data-question-id="${questionId}"]`).forEach(b => {
-                    b.classList.remove('border-indigo-500', 'bg-indigo-500/20', 'text-indigo-200');
-                    b.classList.add('border-slate-800', 'bg-slate-900/60');
+                    b.classList.remove('border-red-500', 'bg-red-500/20', 'text-red-200');
+                    b.classList.add('border-stone-800', 'bg-stone-900/60');
                 });
 
                 // Select clicked option
-                btn.classList.add('border-indigo-500', 'bg-indigo-500/20', 'text-indigo-200');
-                btn.classList.remove('border-slate-800', 'bg-slate-900/60');
+                btn.classList.add('border-red-500', 'bg-red-500/20', 'text-red-200');
+                btn.classList.remove('border-stone-800', 'bg-stone-900/60');
 
                 this.answers[questionId] = optionKey;
                 this.updateSubmitStatus();
@@ -137,10 +137,10 @@ export class MindTestEngine {
                 const optKey = btn.dataset.optionKey;
                 btn.disabled = true;
                 if (optKey === res.correct_answer) {
-                    btn.classList.remove('border-slate-800', 'bg-slate-900/60');
+                    btn.classList.remove('border-stone-800', 'bg-stone-900/60');
                     btn.classList.add('border-emerald-500', 'bg-emerald-500/20', 'text-emerald-300');
                 } else if (optKey === res.submitted && !res.is_correct) {
-                    btn.classList.remove('border-slate-800', 'bg-slate-900/60');
+                    btn.classList.remove('border-stone-800', 'bg-stone-900/60');
                     btn.classList.add('border-rose-500', 'bg-rose-500/20', 'text-rose-300');
                 }
             });
@@ -157,7 +157,7 @@ export class MindTestEngine {
         this.answers = {};
         this.container.querySelectorAll('.quiz-option-btn').forEach(b => {
             b.disabled = false;
-            b.className = 'quiz-option-btn w-full text-left p-3.5 rounded-xl border border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:bg-slate-800/80 transition-all text-sm font-medium text-slate-300 flex items-center justify-between group';
+            b.className = 'quiz-option-btn w-full text-left p-3.5 rounded-xl border border-stone-800 bg-stone-900/60 hover:border-stone-700 hover:bg-stone-800/80 transition-all text-sm font-medium text-stone-300 flex items-center justify-between group';
         });
 
         this.container.querySelectorAll('.quiz-explanation').forEach(el => el.classList.add('hidden'));
@@ -276,7 +276,7 @@ export class ConceptMatchEngine {
 
         shuffledTerms.forEach(item => {
             const btn = document.createElement('button');
-            btn.className = 'match-term-btn w-full p-4 rounded-xl border border-slate-800 bg-slate-900 hover:border-indigo-500 hover:bg-slate-800 text-left font-semibold text-slate-200 text-sm transition-all shadow-sm';
+            btn.className = 'match-term-btn w-full p-4 rounded-xl border border-stone-800 bg-stone-900 hover:border-red-500 hover:bg-stone-800 text-left font-semibold text-stone-200 text-sm transition-all shadow-sm';
             btn.textContent = item.term;
             btn.dataset.term = item.term;
             btn.addEventListener('click', () => this.selectTerm(btn, item.term));
@@ -285,7 +285,7 @@ export class ConceptMatchEngine {
 
         shuffledDefs.forEach(item => {
             const btn = document.createElement('button');
-            btn.className = 'match-def-btn w-full p-4 rounded-xl border border-slate-800 bg-slate-900/80 hover:border-indigo-500 hover:bg-slate-800 text-left text-xs text-slate-300 leading-relaxed transition-all shadow-sm';
+            btn.className = 'match-def-btn w-full p-4 rounded-xl border border-stone-800 bg-stone-900/80 hover:border-red-500 hover:bg-stone-800 text-left text-xs text-stone-300 leading-relaxed transition-all shadow-sm';
             btn.textContent = item.match;
             btn.dataset.matchFor = item.term;
             btn.addEventListener('click', () => this.selectDef(btn, item.term));
@@ -307,13 +307,13 @@ export class ConceptMatchEngine {
 
         this.container.querySelectorAll('.match-term-btn').forEach(b => {
             if (!b.disabled) {
-                b.classList.remove('border-indigo-500', 'bg-indigo-500/20', 'ring-2', 'ring-indigo-500');
-                b.classList.add('border-slate-800', 'bg-slate-900');
+                b.classList.remove('border-red-500', 'bg-red-500/20', 'ring-2', 'ring-red-500');
+                b.classList.add('border-stone-800', 'bg-stone-900');
             }
         });
 
-        btn.classList.add('border-indigo-500', 'bg-indigo-500/20', 'ring-2', 'ring-indigo-500');
-        btn.classList.remove('border-slate-800', 'bg-slate-900');
+        btn.classList.add('border-red-500', 'bg-red-500/20', 'ring-2', 'ring-red-500');
+        btn.classList.remove('border-stone-800', 'bg-stone-900');
         this.selectedTerm = { btn, term };
     }
 
