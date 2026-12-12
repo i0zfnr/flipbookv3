@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Ebook;
 use App\Services\AiLearningService;
+use App\Services\EnhancedPdfService;
 use App\Services\PdfCoverService;
 use App\Services\PdfExtractorService;
 use Exception;
@@ -23,7 +24,7 @@ class ProcessEbookJob implements ShouldQueue
     /**
      * Execute the job.
      */
-    public function handle(PdfExtractorService $pdfExtractor, AiLearningService $aiService, PdfCoverService $coverService): void
+    public function handle(PdfExtractorService $pdfExtractor, AiLearningService $aiService, PdfCoverService $coverService, EnhancedPdfService $enhancedPdf): void
     {
         try {
             $this->ebook->update(['status' => 'processing']);
@@ -56,6 +57,9 @@ class ProcessEbookJob implements ShouldQueue
 
             // Run AI Enrichment (Quizzes, Games, YouTube Research)
             $aiService->processEbook($this->ebook);
+
+            // Any cached enhanced PDF is now stale
+            $enhancedPdf->invalidate($this->ebook);
 
             $this->ebook->update(['status' => 'published']);
         } catch (Exception $e) {

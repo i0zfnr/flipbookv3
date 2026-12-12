@@ -272,10 +272,70 @@
     }
 }
 
-/* Dedicated reading stage (always dark, warm ink) */
+/* Editorial Ink reading stage — always warm dark ink, oxblood accent */
+:root {
+    --stage-bg: #14110f;
+    --stage-raised: #1d1916;
+    --stage-line: #2c2723;
+    --stage-paper: #FAF8F3;
+    --stage-ink: #F4EFE6;
+    --stage-muted: #B3A99B;
+    --stage-faint: #8A8073;
+    --stage-accent: #A83028;
+    --stage-accent-soft: #3A1A15;
+    --stage-accent-ink: #FFF8F5;
+    --stage-ok: #7FC08B;
+    --stage-danger: #F08A8A;
+}
+
+@theme inline {
+    --color-stage-bg: var(--stage-bg);
+    --color-stage-raised: var(--stage-raised);
+    --color-stage-line: var(--stage-line);
+    --color-stage-paper: var(--stage-paper);
+    --color-stage-ink: var(--stage-ink);
+    --color-stage-muted: var(--stage-muted);
+    --color-stage-faint: var(--stage-faint);
+    --color-stage-accent: var(--stage-accent);
+    --color-stage-accent-soft: var(--stage-accent-soft);
+    --color-stage-accent-ink: var(--stage-accent-ink);
+    --color-stage-ok: var(--stage-ok);
+    --color-stage-danger: var(--stage-danger);
+}
+
 .fliphtml5-stage {
-    background-color: #1a1714;
+    background-color: var(--stage-bg);
     background-image: radial-gradient(circle at 50% 45%, #26211d 0%, #14110f 100%);
+}
+
+/* Reader typography + page paper */
+.flip-page { background-color: var(--stage-paper); }
+.reader-display { font-family: var(--font-display); }
+
+/* Reader toast — hidden until the engine calls showToast() */
+.flip-toast {
+    position: absolute;
+    bottom: 1.5rem;
+    left: 50%;
+    z-index: 30;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--stage-line);
+    background-color: var(--stage-raised);
+    color: var(--stage-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    border-radius: 2px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 0.5rem);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.flip-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
 }
 
 /* StPageFlip Professional Realistic Book Styles */

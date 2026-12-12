@@ -52,14 +52,24 @@ class AiLearningService
         ]);
 
         $questionsData = $this->extractQuizQuestionsWithAi($ebook->title, $contextText);
+        $maxPage = max(1, (int) ($ebook->total_pages ?: $ebook->pages()->max('page_number') ?: 1));
+        $totalQuestions = max(1, count($questionsData));
 
-        foreach ($questionsData as $q) {
+        foreach ($questionsData as $index => $q) {
+            $pageReference = $q['page_reference'] ?? null;
+            if (is_numeric($pageReference)) {
+                $pageReference = min($maxPage, max(1, (int) $pageReference));
+            } else {
+                // Spread questions evenly so each one appears inside the book.
+                $pageReference = min($maxPage, max(1, (int) round(($index + 1) * $maxPage / ($totalQuestions + 1))));
+            }
+
             $quiz->questions()->create([
                 'question' => $q['question'],
                 'options' => $q['options'],
                 'correct_answer' => $q['correct_answer'],
                 'explanation' => $q['explanation'] ?? null,
-                'page_reference' => $q['page_reference'] ?? null,
+                'page_reference' => $pageReference,
             ]);
         }
 
@@ -168,19 +178,19 @@ class AiLearningService
             return [
                 [
                     'chapter_topic' => 'Chapter 1: Introduction to Statistics & Data Types',
-                    'video_id' => 'LMSyiCgkGvY',
+                    'video_id' => 'XZo4xyJXCak',
                     'title' => 'Introduction to Statistics - What is Statistics? & Types of Data',
                     'description' => 'A comprehensive introduction explaining qualitative vs quantitative data, continuous vs discrete variables, and sampling methods.',
                     'channel_name' => 'The Organic Chemistry Tutor',
-                    'thumbnail_url' => 'https://img.youtube.com/vi/LMSyiCgkGvY/hqdefault.jpg',
+                    'thumbnail_url' => 'https://img.youtube.com/vi/XZo4xyJXCak/hqdefault.jpg',
                 ],
                 [
                     'chapter_topic' => 'Chapter 2: Data Presentation & Frequency Distribution',
-                    'video_id' => 'gR6ytqZpvd8',
+                    'video_id' => 'AndS0RLdxtk',
                     'title' => 'How to Make Frequency Distribution Tables and Histograms',
                     'description' => 'Learn step-by-step how to construct grouped frequency tables, class boundaries, midpoints, histograms, and ogives.',
-                    'channel_name' => 'Maths Explained',
-                    'thumbnail_url' => 'https://img.youtube.com/vi/gR6ytqZpvd8/hqdefault.jpg',
+                    'channel_name' => 'The Organic Chemistry Tutor',
+                    'thumbnail_url' => 'https://img.youtube.com/vi/AndS0RLdxtk/hqdefault.jpg',
                 ],
                 [
                     'chapter_topic' => 'Chapter 3: Measures of Central Tendency (Mean, Median, Mode)',
@@ -259,7 +269,7 @@ class AiLearningService
                     ],
                     'correct_answer' => 'A',
                     'explanation' => 'Descriptive statistics organize, summarize, and present data. Inferential statistics use sample data to make predictions or generalizations about a broader population.',
-                    'page_reference' => 2,
+                    'page_reference' => null,
                 ],
                 [
                     'question' => 'Which of the following represents a quantitative continuous variable?',
@@ -271,7 +281,7 @@ class AiLearningService
                     ],
                     'correct_answer' => 'B',
                     'explanation' => 'Continuous variables can take any value within a given continuous interval (e.g. weight, height, time), whereas countable values are discrete.',
-                    'page_reference' => 4,
+                    'page_reference' => null,
                 ],
                 [
                     'question' => 'Which measure of central tendency is the most resistant to extreme outliers?',
@@ -283,7 +293,7 @@ class AiLearningService
                     ],
                     'correct_answer' => 'B',
                     'explanation' => 'The median divides the ordered data set into two equal halves and is not affected by extreme values or heavy skewness.',
-                    'page_reference' => 12,
+                    'page_reference' => null,
                 ],
                 [
                     'question' => 'How is the modal class identified in a grouped frequency distribution?',
@@ -295,7 +305,7 @@ class AiLearningService
                     ],
                     'correct_answer' => 'A',
                     'explanation' => 'The mode is the value or class that occurs with the highest frequency.',
-                    'page_reference' => 15,
+                    'page_reference' => null,
                 ],
                 [
                     'question' => 'What does a standard deviation of zero indicate about a dataset?',
@@ -307,7 +317,7 @@ class AiLearningService
                     ],
                     'correct_answer' => 'B',
                     'explanation' => 'A standard deviation of 0 means there is zero variability; all observations have the exact same value equal to the mean.',
-                    'page_reference' => 21,
+                    'page_reference' => null,
                 ],
                 [
                     'question' => 'What is the range of values for Pearson’s product-moment correlation coefficient (r)?',
@@ -319,7 +329,7 @@ class AiLearningService
                     ],
                     'correct_answer' => 'B',
                     'explanation' => 'Pearson correlation coefficient r always ranges from -1 (perfect negative linear correlation) to +1 (perfect positive linear correlation).',
-                    'page_reference' => 28,
+                    'page_reference' => null,
                 ],
             ];
         }
@@ -335,7 +345,7 @@ class AiLearningService
                 ],
                 'correct_answer' => 'A',
                 'explanation' => 'The material establishes foundational concepts and practical techniques for mastery.',
-                'page_reference' => 1,
+                'page_reference' => null,
             ],
             [
                 'question' => 'Which step is recommended before proceeding to advanced problem solving?',
@@ -347,7 +357,7 @@ class AiLearningService
                 ],
                 'correct_answer' => 'B',
                 'explanation' => 'Solid foundation in foundational definitions ensures accurate analytical execution.',
-                'page_reference' => 3,
+                'page_reference' => null,
             ],
             [
                 'question' => 'How can the principles presented in this book be verified in practice?',
@@ -359,7 +369,7 @@ class AiLearningService
                 ],
                 'correct_answer' => 'A',
                 'explanation' => 'Applying principles to worked case problems solidifies conceptual understanding.',
-                'page_reference' => 5,
+                'page_reference' => null,
             ],
         ];
     }

@@ -4,12 +4,14 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookManagementController;
 use App\Http\Controllers\BookReaderController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EnhancedPdfController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes (No login required)
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/books/{slug}', [BookReaderController::class, 'show'])->name('books.show');
+Route::get('/books/{slug}/enhanced-pdf', [EnhancedPdfController::class, 'download'])->name('books.enhanced');
 Route::post('/books/{slug}/quiz/submit', [BookReaderController::class, 'submitQuiz'])->name('books.quiz.submit');
 
 // Guest authentication routes

@@ -6,6 +6,8 @@ use App\Models\Ebook;
 use App\Models\User;
 use App\Services\PdfCoverService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Smalot\PdfParser\Parser;
 use Tests\TestCase;
 
 class FlipbookFeatureTest extends TestCase
@@ -44,6 +46,29 @@ class FlipbookFeatureTest extends TestCase
         $response->assertSee('Mind Test');
         $response->assertSee('Activities');
         $response->assertSee('Related Videos');
+        $response->assertSee('Download enhanced PDF');
+        $response->assertSee('Scan to study');
+        $response->assertSee("storage/qr/{$ebook->slug}.png");
+    }
+
+    public function test_enhanced_pdf_download_returns_pdf_with_ai_appendix(): void
+    {
+        $ebook = Ebook::where('slug', 'dbm30263-introduction-to-statistics')->firstOrFail();
+
+        $response = $this->get("/books/{$ebook->slug}/enhanced-pdf");
+
+        $response->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $response->headers->get('content-type'));
+
+        $content = $response->streamedContent();
+        $this->assertNotEmpty($content);
+        $this->assertGreaterThan(
+            $ebook->total_pages,
+            count((new Parser)->parseContent($content)->getPages())
+        );
+
+        Storage::disk('public')->assertExists("enhanced/{$ebook->slug}.pdf");
+        Storage::disk('public')->assertExists("qr/{$ebook->slug}.png");
     }
 
     /**
@@ -70,6 +95,7 @@ class FlipbookFeatureTest extends TestCase
             'results',
         ]);
         $this->assertGreaterThanOrEqual(1, $response->json('score'));
+        $this->assertNotNull($firstQuestion->page_reference);
     }
 
     /**

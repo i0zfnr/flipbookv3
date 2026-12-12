@@ -141,6 +141,7 @@ export class PdfFlipbookReader {
         this.renderingQueue = new Set();
         this.zoomScale = 1.0;
         this.initialPage = this.getInitialPageFromUrl();
+        this.currentIndex = this.initialPage - 1;
         this.toastTimer = null;
         this.init();
     }
@@ -190,7 +191,7 @@ export class PdfFlipbookReader {
             this.pdfDoc = await loadingTask.promise;
             this.originalTotalPages = this.pdfDoc.numPages;
 
-            // Build reading order: each PDF page followed by its quiz pages (if any)
+            // Reading order: each PDF page followed by its AI quiz pages (if any).
             this.pagePlan = [];
             for (let i = 1; i <= this.originalTotalPages; i++) {
                 this.pagePlan.push({ type: 'pdf', pdfPage: i });
@@ -199,6 +200,7 @@ export class PdfFlipbookReader {
                 });
             }
             this.totalPages = this.pagePlan.length;
+            this.currentIndex = Math.max(0, this.initialPage - 1);
 
             // Sample first page for proportions
             const firstPage = await this.pdfDoc.getPage(1);
@@ -231,7 +233,7 @@ export class PdfFlipbookReader {
                 }, 50);
             } else {
                 this.updateCentering(0);
-                this.updatePageControls(1, 0);
+                this.updatePageControls(this.initialPage, this.initialPage - 1);
             }
 
             // Build page thumbnails drawer in background
@@ -297,14 +299,13 @@ export class PdfFlipbookReader {
         this.pagePlan.forEach((entry, idx) => {
             const displayPage = idx + 1;
             if (entry.type === 'quiz') {
-                const quizPage = this.buildQuizPage(entry.quiz, entry.ref, displayPage);
-                this.container.appendChild(quizPage);
+                this.container.appendChild(this.buildQuizPage(entry.quiz, entry.ref, displayPage));
                 this.renderedPages.add(displayPage);
                 return;
             }
 
             const pageDiv = document.createElement('div');
-            pageDiv.className = 'flip-page bg-white select-none overflow-hidden relative shadow-2xl';
+            pageDiv.className = 'flip-page bg-stage-paper select-none overflow-hidden relative shadow-2xl';
             pageDiv.dataset.pageNumber = displayPage;
             pageDiv.dataset.pdfPage = entry.pdfPage;
 
@@ -332,7 +333,7 @@ export class PdfFlipbookReader {
 
             // Skeleton loader / Cover instant preview
             const skeleton = document.createElement('div');
-            skeleton.className = 'page-skeleton absolute inset-0 bg-stone-900 flex flex-col items-center justify-center text-xs text-stone-400 font-medium gap-2';
+            skeleton.className = 'page-skeleton absolute inset-0 bg-stage-raised flex flex-col items-center justify-center text-xs text-stage-faint font-medium gap-2';
 
             if (entry.pdfPage === 1 && this.coverUrl) {
                 skeleton.innerHTML = `
@@ -340,8 +341,8 @@ export class PdfFlipbookReader {
                 `;
             } else {
                 skeleton.innerHTML = `
-                    <div class="w-5 h-5 border-2 border-white/20 border-t-red-500 rounded-full animate-spin"></div>
-                    <span class="text-[11px] text-stone-400">Page ${displayPage}</span>
+                    <div class="w-5 h-5 border-2 border-white/20 border-t-stage-danger rounded-full animate-spin"></div>
+                    <span class="text-[11px] text-stage-faint">Page ${displayPage}</span>
                 `;
             }
             pageDiv.appendChild(skeleton);
@@ -352,7 +353,7 @@ export class PdfFlipbookReader {
 
     buildQuizPage(quiz, refPage, displayPage) {
         const pageDiv = document.createElement('div');
-        pageDiv.className = 'flip-page bg-stone-950 select-none overflow-hidden relative shadow-2xl';
+        pageDiv.className = 'flip-page bg-stage-paper select-none overflow-hidden relative shadow-2xl';
         pageDiv.dataset.pageNumber = displayPage;
         pageDiv.dataset.quiz = '1';
         pageDiv.dataset.density = 'soft';
@@ -362,24 +363,25 @@ export class PdfFlipbookReader {
         const wrap = document.createElement('div');
         wrap.className = 'absolute inset-0 flex flex-col justify-center gap-3 p-5 sm:p-7 overflow-y-auto';
         // stf__item repaints the page element white and resets its inline style; paint the inner wrapper instead
-        wrap.style.backgroundColor = '#0c0a09';
+        wrap.style.backgroundColor = '#FAF8F3';
 
         const card = document.createElement('div');
         card.className = 'w-full max-w-md mx-auto text-left';
 
         const label = document.createElement('span');
-        label.className = 'block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-red-400 mb-2';
+        label.className = 'block text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#8C1C13] mb-2';
         label.textContent = `Quick Check · Page ${refPage}`;
 
         const text = document.createElement('p');
-        text.className = 'text-sm sm:text-base font-semibold text-white leading-snug mb-3';
+        text.className = 'font-display text-base sm:text-lg font-bold text-[#1A1714] leading-snug mb-3';
         text.textContent = quiz.question;
 
         const opts = document.createElement('div');
         opts.className = 'space-y-2';
-        const baseOptionClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-stone-700 bg-stone-800/70 text-xs sm:text-sm text-stone-300 transition-colors cursor-pointer';
-        const correctClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-[#059669] bg-[#059669]/20 text-xs sm:text-sm text-[#34d399] transition-colors cursor-pointer';
-        const wrongClass = 'page-quiz-option w-full text-left px-3 py-2.5 rounded-lg border border-[#dc2626] bg-[#dc2626]/20 text-xs sm:text-sm text-[#fecaca] transition-colors cursor-pointer';
+        const baseOptionClass = 'page-quiz-option w-full text-left px-3 py-2 rounded-sm border border-[#CFC7B8] bg-[#F3EEE3] text-xs sm:text-sm text-[#1A1714] transition-colors cursor-pointer';
+        const correctClass = 'page-quiz-option w-full text-left px-3 py-2 rounded-sm border border-[#2F6B3C] bg-[#2F6B3C]/10 text-xs sm:text-sm text-[#2F6B3C] transition-colors cursor-pointer';
+        const wrongClass = 'page-quiz-option w-full text-left px-3 py-2 rounded-sm border border-[#A32020] bg-[#A32020]/10 text-xs sm:text-sm text-[#A32020] transition-colors cursor-pointer';
+
         Object.entries(quiz.options || {}).forEach(([key, value]) => {
             const btn = document.createElement('button');
             btn.type = 'button';
@@ -388,7 +390,7 @@ export class PdfFlipbookReader {
             btn.textContent = `${key}. ${value}`;
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                opts.querySelectorAll('.page-quiz-option').forEach(b => { b.className = baseOptionClass; });
+                opts.querySelectorAll('.page-quiz-option').forEach((b) => { b.className = baseOptionClass; });
                 const isCorrect = key === quiz.correct_answer;
                 btn.className = isCorrect ? correctClass : wrongClass;
                 if (!isCorrect && quiz.correct_answer) {
@@ -397,19 +399,19 @@ export class PdfFlipbookReader {
                 }
                 if (quiz.explanation) {
                     feedback.textContent = (isCorrect ? 'Correct. ' : 'Not quite. ') + quiz.explanation;
-                    feedback.className = `mt-3 text-xs sm:text-sm leading-relaxed ${isCorrect ? 'text-emerald-300' : 'text-amber-200'}`;
+                    feedback.className = `mt-3 text-xs sm:text-sm leading-relaxed ${isCorrect ? 'text-[#2F6B3C]' : 'text-[#9A5B12]'}`;
                 }
             });
             opts.appendChild(btn);
         });
 
         const feedback = document.createElement('p');
-        feedback.className = 'hidden mt-3 text-xs sm:text-sm text-stone-300 leading-relaxed';
+        feedback.className = 'hidden mt-3 text-xs sm:text-sm text-[#57514A] leading-relaxed';
 
         card.append(label, text, opts, feedback);
         wrap.appendChild(card);
         // Keep quiz interaction from triggering page flips (capture + bubble)
-        ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach(evt => {
+        ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach((evt) => {
             wrap.addEventListener(evt, (e) => e.stopPropagation());
         });
         pageDiv.appendChild(wrap);
@@ -444,6 +446,7 @@ export class PdfFlipbookReader {
             sound.playPageTurn();
             const currentZeroIdx = e.data;
             const currentDisplayPage = currentZeroIdx + 1;
+            this.currentIndex = currentZeroIdx;
 
             this.updateUrlHash(currentDisplayPage);
             this.updateCentering(currentZeroIdx);
@@ -625,8 +628,7 @@ export class PdfFlipbookReader {
         const btnPrev = document.getElementById('floating-btn-prev');
         if (btnPrev) {
             btnPrev.addEventListener('click', () => {
-                const currentIdx = this.pageFlip ? this.pageFlip.getCurrentPageIndex() : 0;
-                if (currentIdx === 0) {
+                if (this.getCurrentIndex() === 0) {
                     this.showToast('This is the first page.');
                 } else {
                     this.flipPrev();
@@ -638,8 +640,7 @@ export class PdfFlipbookReader {
         const btnNext = document.getElementById('floating-btn-next');
         if (btnNext) {
             btnNext.addEventListener('click', () => {
-                const currentIdx = this.pageFlip ? this.pageFlip.getCurrentPageIndex() : 0;
-                if (currentIdx >= this.totalPages - 1) {
+                if (this.getCurrentIndex() >= this.totalPages - 1) {
                     this.showToast('This is the last page.');
                 } else {
                     this.flipNext();
@@ -682,15 +683,15 @@ export class PdfFlipbookReader {
 
         for (let i = 1; i <= this.totalPages; i++) {
             const item = document.createElement('button');
-            item.className = 'thumb-item p-1.5 rounded-lg border border-stone-700 bg-stone-800/90 hover:border-red-500 hover:bg-stone-700/80 transition-all text-left group';
+            item.className = 'thumb-item p-1.5 rounded-lg border border-stage-line bg-stage-raised/90 hover:border-red-500 hover:bg-stage-line/80 transition-all text-left group';
             item.id = `thumb-btn-${i}`;
             item.dataset.page = i;
 
             item.innerHTML = `
-                <div class="aspect-[3/4] bg-stone-900 rounded border border-stone-700/60 flex items-center justify-center text-xs text-stone-400 font-semibold mb-1 relative overflow-hidden group-hover:text-white">
+                <div class="aspect-[3/4] bg-stage-raised rounded border border-stage-faint/60 flex items-center justify-center text-xs text-stage-faint font-semibold mb-1 relative overflow-hidden group-hover:text-white">
                     <span>${i}</span>
                 </div>
-                <div class="text-[10px] text-stone-400 text-center font-medium group-hover:text-stone-200">P. ${i}</div>
+                <div class="text-[10px] text-stage-faint text-center font-medium group-hover:text-stage-ink">P. ${i}</div>
             `;
 
             item.addEventListener('click', () => {
@@ -706,11 +707,11 @@ export class PdfFlipbookReader {
 
     highlightActiveThumbnail(pageNum) {
         document.querySelectorAll('.thumb-item').forEach(el => {
-            el.classList.remove('ring-2', 'ring-red-500', 'border-red-500');
+            el.classList.remove('ring-2', 'ring-stage-accent', 'border-stage-accent');
         });
         const active = document.getElementById(`thumb-btn-${pageNum}`);
         if (active) {
-            active.classList.add('ring-2', 'ring-red-500', 'border-red-500');
+            active.classList.add('ring-2', 'ring-stage-accent', 'border-stage-accent');
             active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
     }
@@ -723,15 +724,13 @@ export class PdfFlipbookReader {
             }
 
             if (e.key === 'ArrowRight' || e.key === 'PageDown') {
-                const currentIdx = this.pageFlip ? this.pageFlip.getCurrentPageIndex() : 0;
-                if (currentIdx >= this.totalPages - 1) {
+                if (this.getCurrentIndex() >= this.totalPages - 1) {
                     this.showToast('This is the last page.');
                 } else {
                     this.flipNext();
                 }
             } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-                const currentIdx = this.pageFlip ? this.pageFlip.getCurrentPageIndex() : 0;
-                if (currentIdx === 0) {
+                if (this.getCurrentIndex() === 0) {
                     this.showToast('This is the first page.');
                 } else {
                     this.flipPrev();
@@ -771,6 +770,10 @@ export class PdfFlipbookReader {
                 }
             }
         }, 120);
+    }
+
+    getCurrentIndex() {
+        return this.pageFlip ? this.pageFlip.getCurrentPageIndex() : (this.currentIndex ?? 0);
     }
 
     flipNext() {

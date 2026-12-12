@@ -5,7 +5,7 @@
     <div class="flex items-end justify-between gap-4 border-b border-line pb-5">
         <div class="space-y-1.5">
             <h1 class="font-display text-2xl font-bold text-ink">Upload a PDF publication</h1>
-            <p class="text-sm text-muted">The PDF keeps its original layout in the two-page spread reader.</p>
+            <p class="text-sm text-muted">The PDF keeps its original layout. AI then adds a quiz, video links, and activities, which you can review before downloading the enhanced PDF.</p>
         </div>
         <a href="{{ route('dashboard.index') }}" class="btn btn-secondary btn-sm">Back</a>
     </div>
@@ -89,7 +89,7 @@
 
         <div class="flex items-center justify-end gap-3">
             <a href="{{ route('dashboard.index') }}" class="btn btn-ghost btn-md">Cancel</a>
-            <button type="submit" class="btn btn-primary btn-md">Publish publication</button>
+            <button type="submit" class="btn btn-primary btn-md">Publish &amp; enrich</button>
         </div>
     </form>
 </div>

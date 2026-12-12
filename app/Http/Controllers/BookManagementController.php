@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessEbookJob;
 use App\Models\Ebook;
 use App\Services\AiLearningService;
+use App\Services\EnhancedPdfService;
 use App\Services\PdfCoverService;
 use App\Services\PdfExtractorService;
 use Exception;
@@ -69,7 +70,7 @@ class BookManagementController extends Controller
             dispatch_sync(new ProcessEbookJob($ebook));
 
             return redirect()->route('dashboard.books.show', $ebook->id)
-                ->with('success', 'eBook uploaded and processed successfully! AI Mind Test, Games, and Videos are ready.');
+                ->with('success', 'eBook uploaded and enriched. Review what AI added below, then download the enhanced PDF.');
         } catch (Exception $e) {
             return redirect()->route('dashboard.books.show', $ebook->id)
                 ->with('warning', 'eBook uploaded! Background AI processing is finalizing: '.$e->getMessage());
@@ -91,14 +92,15 @@ class BookManagementController extends Controller
     /**
      * Trigger manual AI re-generation.
      */
-    public function triggerAi(int $id, AiLearningService $aiService): RedirectResponse
+    public function triggerAi(int $id, AiLearningService $aiService, EnhancedPdfService $enhancedPdf): RedirectResponse
     {
         $ebook = Ebook::findOrFail($id);
 
         try {
             $aiService->processEbook($ebook);
+            $enhancedPdf->invalidate($ebook);
 
-            return back()->with('success', 'AI learning content (Mind Test, Games, YouTube Research) re-generated successfully!');
+            return back()->with('success', 'AI learning content (Mind Test, Games, YouTube Research) re-generated. The enhanced study guide will rebuild on download.');
         } catch (Exception $e) {
             return back()->with('error', 'AI Generation error: '.$e->getMessage());
         }

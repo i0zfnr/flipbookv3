@@ -91,6 +91,28 @@
 
         <!-- Right: generated learning resources -->
         <div class="lg:col-span-2 space-y-6">
+            <section class="card p-6 space-y-4 border-accent/40">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="space-y-1">
+                        <span class="eyebrow">AI enrichment</span>
+                        <h2 class="font-display text-lg font-bold text-ink">Enhanced study guide</h2>
+                        <p class="text-xs text-muted leading-relaxed">The uploaded pages stay exactly as they are. AI appends the quiz with answers, video links, and flashcard definitions.</p>
+                    </div>
+                    <span class="badge badge-ok shrink-0">Ready to download</span>
+                </div>
+
+                <ul class="flex flex-wrap gap-2">
+                    <li class="badge badge-muted">{{ $ebook->quizzes->first()?->questions->count() ?? 0 }} questions</li>
+                    <li class="badge badge-muted">{{ $ebook->youtubeVideos->count() }} video links</li>
+                    <li class="badge badge-muted">{{ $ebook->games->firstWhere('game_type', 'flashcards')?->data ? count($ebook->games->firstWhere('game_type', 'flashcards')->data) : 0 }} flashcards</li>
+                </ul>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <a href="{{ route('books.enhanced', $ebook->slug) }}" class="btn btn-primary btn-md">Download enhanced PDF</a>
+                    <a href="{{ $ebook->pdf_url }}" target="_blank" rel="noopener" class="btn btn-secondary btn-md">Download original only</a>
+                </div>
+            </section>
+
             <section class="card p-6 space-y-4">
                 <div class="flex items-center justify-between border-b border-line pb-3">
                     <h2 class="font-semibold text-sm text-ink">Mind test questions</h2>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ebook;
 use App\Models\Quiz;
+use App\Services\QrCodeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -13,7 +14,7 @@ class BookReaderController extends Controller
     /**
      * Display the full interactive 3D Flipbook Reader and AI learning hub.
      */
-    public function show(string $slug): View
+    public function show(string $slug, QrCodeService $qrCodes): View
     {
         $ebook = Ebook::where('slug', $slug)
             ->with([
@@ -27,7 +28,9 @@ class BookReaderController extends Controller
         // Increment views
         $ebook->increment('views_count');
 
-        return view('reader', compact('ebook'));
+        $qrUrl = $qrCodes->url($ebook);
+
+        return view('reader', compact('ebook', 'qrUrl'));
     }
 
     /**
